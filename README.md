@@ -15,10 +15,10 @@ component that works the moment you paste it.
   - `Hero.tsx` shows how to place it on a page.
   - Copy works even where the browser blocks the clipboard API.
 - **Animations page** (`/animations/`): a gallery of cards, three across (**Liquid Chrome**, **Neon
-  Topography** and **Hyperspeed Warp**), each with its own maths. Each animation holds still until the pointer is
-  on it (phones and tablets, which can't hover, always play). Opening a card goes to that animation's editor
-  (`/animations/<id>/`): on wide screens a left sidebar to search and switch animations (press `/` to search), and
-  the stage with previous/next arrows. Under the stage: every colour the animation draws with (Base, Shadow, Body…);
+  Topography** and **Hyperspeed Warp**), each with its own maths. Each card holds still until the pointer is on it
+  (phones and tablets, which can't hover, always play). Opening a card goes to that animation's editor
+  (`/animations/<id>/`), where it always plays: on wide screens a left sidebar to search and switch animations
+  (press `/` to search), and the stage with previous/next arrows. Under the stage: every colour the animation draws with (Base, Shadow, Body…);
   clicking one opens a picker for it (saturation/brightness square, hue bar, eyedropper where the browser has one,
   Hex/RGB/HSL field with copy), and clicking it again or pressing Escape closes it. Below that, the five presets and
   the motion controls, mouse strength, grain, auto cursor and pause, side by side. Every change eases in; every

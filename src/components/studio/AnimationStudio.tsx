@@ -45,7 +45,7 @@ import { copyText } from "@/lib/copyText";
 import { useEdgeGlow } from "@/lib/edgeGlow";
 import { readFavorites, writeFavorites } from "@/lib/favorites";
 import { DEFAULT_HOME_ACCENT, onHomeAccentChange, readHomeAccent } from "@/lib/homeAccent";
-import { stillValues, useHoverPlay } from "@/lib/hoverPlay";
+import { stillValues } from "@/lib/hoverPlay";
 import { buildAiPrompt, buildShaderComponent, buildShaderUsage } from "@/lib/shaderExport";
 import { decodeShareState, encodeShareState } from "@/lib/shareState";
 import { THEME_MAP, WAVE_THEMES, type ThemeId } from "@/lib/themes";
@@ -86,7 +86,6 @@ export function AnimationStudio() {
   const [codeOpen, setCodeOpen] = useState(false);
   const [codeTab, setCodeTab] = useState<CodeTab>("component");
   const [canFullscreen, setCanFullscreen] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [query, setQuery] = useState("");
   const [homeAccent, setHomeAccent] = useState(DEFAULT_HOME_ACCENT);
 
@@ -99,10 +98,8 @@ export function AnimationStudio() {
   const anim = ANIMATION_MAP[activeId];
   const cfg = configs[activeId];
   const values = useMemo(() => toShaderValues(anim, cfg), [anim, cfg]);
-  // The stage plays while the pointer is on it (always in full screen), and holds still otherwise.
-  const stagePlay = useHoverPlay();
-  const stagePlaying = stagePlay.playing || isFullscreen;
-  const stageValues = useMemo(() => (stagePlaying ? values : stillValues(values)), [stagePlaying, values]);
+  // While an animation is open its stage always plays, pointer on it or not. Behind the gallery it holds still.
+  const stageValues = useMemo(() => (inStudio ? values : stillValues(values)), [inStudio, values]);
   const results = useMemo(() => searchAnimations(ANIMATIONS, query), [query]);
 
   useEdgeGlow(rootRef);
@@ -137,12 +134,6 @@ export function AnimationStudio() {
   useEffect(() => {
     setHomeAccent(readHomeAccent());
     return onHomeAccentChange(setHomeAccent);
-  }, []);
-
-  useEffect(() => {
-    const onChange = () => setIsFullscreen(Boolean(stageRef.current) && document.fullscreenElement === stageRef.current);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
   // "/" jumps to the sidebar's search box, unless someone is typing.
@@ -491,7 +482,6 @@ export function AnimationStudio() {
               <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#09090B]/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mt-7 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
                 <div
                   ref={stageRef}
-                  {...stagePlay.bind}
                   data-edge="box"
                   className="group/stage relative h-[min(68vw,44svh)] overflow-hidden rounded-[20px] border border-[#a78bfa]/[0.12] bg-[#0B0B0F] shadow-[0_30px_110px_rgba(0,0,0,0.85)] sm:h-[min(56vw,46svh)] lg:aspect-[16/10] lg:h-auto lg:max-h-[max(300px,calc(100svh-440px))] lg:w-full [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
                 >
@@ -800,8 +790,8 @@ export function AnimationStudio() {
                   </div>
 
                   <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-zinc-500">
-                    Drag a bar to change it, double-click to reset. The preview plays while your pointer is on it. Auto
-                    cursor keeps the copied component moving when the pointer is away.
+                    Drag a bar to change it, double-click to reset. Auto cursor keeps the animation drifting when your
+                    pointer is away, here and in the copied component.
                   </p>
                 </section>
               </div>
