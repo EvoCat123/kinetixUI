@@ -13,7 +13,7 @@ interface ComingSoonPageProps {
 /** A header section that has a page but nothing on it yet. */
 export function ComingSoonPage({ current, title, description }: ComingSoonPageProps) {
   return (
-    <div className="relative min-h-screen bg-[#09090B] text-zinc-100">
+    <div className="relative min-h-screen bg-[#120F16] text-zinc-100">
       <SiteHeader current={current} accent={THEME_MAP.halos.colors[1]} />
 
       <main className="relative z-10 mx-auto max-w-[1220px] px-5 pb-16 pt-6 sm:px-8 sm:pt-10">

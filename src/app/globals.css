@@ -12,7 +12,7 @@
 
 html,
 body {
-  background-color: #09090b;
+  background-color: #120f16;
   color: #fafafa;
   min-height: 100vh;
   /* clip, not hidden: hidden makes body its own scroll box, which stops sticky elements from sticking. */
@@ -122,7 +122,7 @@ input[type="range"].kx-slider::-webkit-slider-thumb:hover {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #09090b;
+  background: #120f16;
 }
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.15);

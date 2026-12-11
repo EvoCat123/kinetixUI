@@ -26,7 +26,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans bg-[#09090B] text-zinc-100 selection:bg-white/20">
+      <body className="font-sans bg-[#120F16] text-zinc-100 selection:bg-white/20">
         {children}
       </body>
     </html>

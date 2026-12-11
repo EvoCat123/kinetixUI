@@ -202,7 +202,7 @@ export function ColorPicker({ label, value, onChange, className = "", wide = fal
         aria-valuetext={`Saturation ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`}
         onKeyDown={onAreaKey}
         {...areaDrag}
-        className={`relative ${wide ? "h-[132px]" : "h-[184px]"} min-h-full cursor-crosshair touch-none select-none rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#120f16]`}
+        className={`relative ${wide ? "h-[132px]" : "h-[184px]"} min-h-full cursor-crosshair touch-none select-none rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#18141d]`}
         style={{ backgroundColor: pureHue }}
       >
         <div
@@ -243,7 +243,7 @@ export function ColorPicker({ label, value, onChange, className = "", wide = fal
             aria-valuenow={Math.round(hsv.h)}
             onKeyDown={onHueKey}
             {...hueDrag}
-            className="relative h-[18px] flex-1 cursor-pointer touch-pan-y select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#120f16]"
+            className="relative h-[18px] flex-1 cursor-pointer touch-pan-y select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#18141d]"
             style={{ background: HUE_GRADIENT }}
           >
             <span className={`${THUMB} top-1/2`} style={{ left: hueAt(hsv.h / 360), backgroundColor: pureHue }} />

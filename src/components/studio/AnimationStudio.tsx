@@ -51,7 +51,7 @@ import { decodeShareState, encodeShareState } from "@/lib/shareState";
 import { THEME_MAP, WAVE_THEMES, type ThemeId } from "@/lib/themes";
 
 /** The purple-tinted near-black of the sidebars and cards, and the faint purple of their edges. */
-const SURFACE = "bg-[#120f16]";
+const SURFACE = "bg-[#18141d]";
 const EDGE = "border-[#a78bfa]/[0.1]";
 
 type CopyTarget = "code" | "ai" | "link" | "tab";
@@ -267,7 +267,7 @@ export function AnimationStudio() {
   return (
     <div
       ref={rootRef}
-      className="relative min-h-screen bg-[#09090B] text-zinc-100"
+      className="relative min-h-screen bg-[#120F16] text-zinc-100"
       style={{ "--kx-glow": homeAccent } as CSSProperties}
     >
       <div
@@ -479,7 +479,7 @@ export function AnimationStudio() {
               </div>
 
               {/* Stage + actions. Narrow screens: sticks to the top so the preview stays in view while tuning. */}
-              <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#09090B]/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mt-7 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+              <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#120F16]/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mt-7 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
                 <div
                   ref={stageRef}
                   data-edge="box"
