@@ -13,6 +13,7 @@ import { GradientWaves } from "@/components/GradientWaves";
 import { SiteHeader } from "@/components/SiteHeader";
 import { buildComponentSource, buildUsageSnippet, type WaveConfig } from "@/lib/exportCode";
 import { copyText } from "@/lib/copyText";
+import { writeHomeAccent } from "@/lib/homeAccent";
 import { THEME_MAP, ThemeId, WAVE_THEMES } from "@/lib/themes";
 
 type CodeTab = "component" | "usage";
@@ -77,6 +78,9 @@ export default function HomePage() {
     },
     []
   );
+
+  // Other pages light their edges in this colour.
+  useEffect(() => writeHomeAccent(colors[1]), [colors]);
 
   const selectTheme = (id: ThemeId) => {
     const t = THEME_MAP[id];
