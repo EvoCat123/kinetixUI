@@ -1,0 +1,573 @@
+"use client";
+
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  Copy,
+  Heart,
+  Link2,
+  Maximize2,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
+import { KinetixShader } from "@/components/KinetixShader";
+import { SiteHeader } from "@/components/SiteHeader";
+import { ColorCell, SelectCell, SliderCell, ToggleCell } from "@/components/studio/ControlCells";
+import {
+  ANIMATIONS,
+  ANIMATION_MAP,
+  COMMON_PARAMS,
+  colorsChanged,
+  defaultConfig,
+  toShaderValues,
+  type ShaderConfig,
+} from "@/lib/animations";
+import { copyText } from "@/lib/copyText";
+import { readFavorites, writeFavorites } from "@/lib/favorites";
+import { buildAiPrompt, buildShaderComponent, buildShaderUsage } from "@/lib/shaderExport";
+import { renderStill } from "@/lib/shaderStill";
+import { decodeShareState, encodeShareState } from "@/lib/shareState";
+import { THEME_MAP, WAVE_THEMES, type ThemeId } from "@/lib/themes";
+
+type CopyTarget = "code" | "ai" | "link" | "tab";
+type CodeTab = "component" | "usage";
+
+const initialConfigs = () =>
+  Object.fromEntries(ANIMATIONS.map((a) => [a.id, defaultConfig(a)])) as Record<string, ShaderConfig>;
+
+export function AnimationStudio() {
+  const [activeId, setActiveId] = useState(ANIMATIONS[0].id);
+  const [configs, setConfigs] = useState(initialConfigs);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [copied, setCopied] = useState<CopyTarget | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeTab, setCodeTab] = useState<CodeTab>("component");
+  const [canFullscreen, setCanFullscreen] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const codeRef = useRef<HTMLDivElement | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const thumbKeys = useRef<Record<string, string>>({});
+
+  const anim = ANIMATION_MAP[activeId];
+  const cfg = configs[activeId];
+  const values = useMemo(() => toShaderValues(anim, cfg), [anim, cfg]);
+  const isFavorite = favorites.includes(activeId);
+  const accent = cfg.colors[1];
+
+  // Open a shared look from the URL, and load hearts saved in this browser.
+  useEffect(() => {
+    const shared = decodeShareState(window.location.search);
+    if (shared) {
+      setActiveId(shared.anim.id);
+      setConfigs((prev) => ({ ...prev, [shared.anim.id]: shared.config }));
+    }
+    setFavorites(readFavorites());
+    setCanFullscreen(Boolean(document.fullscreenEnabled));
+    return () => clearTimeout(copyTimer.current);
+  }, []);
+
+  // Thumbnails: redraw only the animations whose look changed, a moment after it stops changing.
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const next: Record<string, string> = {};
+      for (const a of ANIMATIONS) {
+        const key = JSON.stringify(configs[a.id]);
+        if (thumbKeys.current[a.id] === key) continue;
+        const url = renderStill(a.frag, toShaderValues(a, configs[a.id]), 320, 200);
+        if (url) {
+          next[a.id] = url;
+          thumbKeys.current[a.id] = key;
+        }
+      }
+      if (Object.keys(next).length) setThumbs((prev) => ({ ...prev, ...next }));
+    }, 220);
+    return () => clearTimeout(id);
+  }, [configs]);
+
+  const select = useCallback((id: string) => {
+    setActiveId(id);
+    const url = new URL(window.location.href);
+    url.search = `?a=${id}`;
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  const step = (dir: 1 | -1) => {
+    const i = ANIMATIONS.findIndex((a) => a.id === activeId);
+    select(ANIMATIONS[(i + dir + ANIMATIONS.length) % ANIMATIONS.length].id);
+  };
+
+  const update = (patch: Partial<ShaderConfig>) =>
+    setConfigs((prev) => ({ ...prev, [activeId]: { ...prev[activeId], ...patch } }));
+
+  const setParam = (key: string, value: number) =>
+    setConfigs((prev) => ({
+      ...prev,
+      [activeId]: { ...prev[activeId], params: { ...prev[activeId].params, [key]: value } },
+    }));
+
+  const setColor = (idx: 0 | 1 | 2, hex: string) =>
+    setConfigs((prev) => {
+      const colors: [string, string, string] = [...prev[activeId].colors];
+      colors[idx] = hex;
+      return { ...prev, [activeId]: { ...prev[activeId], colors } };
+    });
+
+  const applyTheme = (theme: ThemeId) => {
+    const t = THEME_MAP[theme];
+    update({ theme, bg: t.bg, colors: [...t.colors] });
+  };
+
+  const reset = () => setConfigs((prev) => ({ ...prev, [activeId]: defaultConfig(anim) }));
+  const isDefault = JSON.stringify(cfg) === JSON.stringify(defaultConfig(anim));
+
+  const flash = (target: CopyTarget) => {
+    clearTimeout(copyTimer.current);
+    setCopied(target);
+    copyTimer.current = setTimeout(() => setCopied(null), 1800);
+  };
+
+  const copy = async (target: CopyTarget) => {
+    let text = "";
+    if (target === "code") text = buildShaderComponent(anim, cfg);
+    else if (target === "ai") text = buildAiPrompt(anim, cfg);
+    else if (target === "link") {
+      const url = new URL(window.location.href);
+      url.search = `?${encodeShareState(anim, cfg)}`;
+      url.hash = "";
+      text = url.toString();
+    } else text = codeTab === "component" ? buildShaderComponent(anim, cfg) : buildShaderUsage(anim, cfg);
+    if (await copyText(text)) flash(target);
+  };
+
+  const toggleFavorite = () => {
+    setFavorites((prev) => {
+      const next = prev.includes(activeId) ? prev.filter((x) => x !== activeId) : [...prev, activeId];
+      writeFavorites(next);
+      return next;
+    });
+  };
+
+  const openCode = () => {
+    setCodeOpen(true);
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      codeRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    });
+  };
+
+  const fullscreen = () => {
+    const el = stageRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void el.requestFullscreen?.();
+  };
+
+  // The code panel is built from a lagging copy of the config, so sliders stay smooth while it's open.
+  const deferredCfg = useDeferredValue(cfg);
+  const code = useMemo(() => {
+    if (!codeOpen) return "";
+    return codeTab === "component" ? buildShaderComponent(anim, deferredCfg) : buildShaderUsage(anim, deferredCfg);
+  }, [codeOpen, codeTab, anim, deferredCfg]);
+
+  const themeIsCustom = colorsChanged(cfg);
+  const fileName = `${anim.componentName}.tsx`;
+  const swatches = [cfg.bg, ...cfg.colors];
+
+  return (
+    <div className="relative min-h-screen bg-[#09090B] text-zinc-100">
+      <div
+        className="pointer-events-none fixed right-0 top-0 h-[420px] w-[520px] kinetix-dots opacity-40"
+        style={{
+          maskImage: "radial-gradient(ellipse at 75% 20%, black 0%, transparent 72%)",
+          WebkitMaskImage: "radial-gradient(ellipse at 75% 20%, black 0%, transparent 72%)",
+        }}
+      />
+
+      <SiteHeader current="animations" accent={accent} />
+
+      <main className="relative z-10 mx-auto max-w-[1320px] px-4 pb-20 pt-2 sm:px-8 sm:pt-6">
+        {/* Title */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
+              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">New</span>
+              <span>{ANIMATIONS.length} GPU shaders · live tuning</span>
+            </div>
+            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[46px]">
+              Animations
+            </h1>
+          </div>
+          <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
+            Pick one, shape its colours and motion, then copy a component that works the moment you paste it.
+          </p>
+        </div>
+
+        {/* Picker: a row on desktop, a swipeable strip on phones */}
+        <nav aria-label="Animations" className="-mx-4 mt-6 sm:-mx-8 lg:mx-0">
+          <ul className="flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:px-8 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0 lg:pb-0">
+            {ANIMATIONS.map((a) => {
+              const active = a.id === activeId;
+              return (
+                <li key={a.id} className="w-[min(78vw,250px)] shrink-0 snap-start lg:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => select(a.id)}
+                    aria-current={active ? "true" : undefined}
+                    className={`group relative flex w-full items-center gap-3 rounded-2xl border p-2 pr-3 text-left transition-[background-color,border-color,transform] duration-200 active:scale-[0.98] ${
+                      active
+                        ? "border-white/[0.16] bg-white/[0.07]"
+                        : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.12] hover:bg-white/[0.04]"
+                    }`}
+                  >
+                    <Thumb src={thumbs[a.id]} bg={configs[a.id].bg} active={active} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className={`truncate text-[13.5px] font-medium ${active ? "text-white" : "text-zinc-300"}`}>
+                          {a.name}
+                        </span>
+                        {favorites.includes(a.id) && (
+                          <Heart className="h-3 w-3 shrink-0 fill-rose-500 text-rose-500" aria-label="Hearted" />
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[12px] text-zinc-500">{a.tagline}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_392px] lg:gap-5">
+          {/* Stage + actions. Sticks to the top on phones and tablets so the preview stays in view while tuning. */}
+          <div className="sticky top-0 z-20 -mx-4 bg-[#09090B]/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+            <div
+              ref={stageRef}
+              className="group/stage relative h-[min(68vw,44svh)] overflow-hidden rounded-[20px] border border-white/[0.09] bg-[#0B0B0F] shadow-[0_30px_110px_rgba(0,0,0,0.85)] sm:h-[min(56vw,46svh)] lg:h-auto lg:aspect-[16/10] [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
+            >
+              <KinetixShader frag={anim.frag} values={values} className="absolute inset-0" />
+
+              {/* Top right: heart + fullscreen */}
+              <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5 sm:right-3.5 sm:top-3.5">
+                <HeartButton active={isFavorite} onClick={toggleFavorite} />
+                {canFullscreen && (
+                  <button
+                    type="button"
+                    onClick={fullscreen}
+                    aria-label="Full screen"
+                    className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black/55 hover:text-white active:scale-95 sm:flex"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {/* Bottom: previous / name / next */}
+              <div className="absolute inset-x-0 bottom-2.5 flex justify-center sm:bottom-3.5">
+                <div className="flex items-center gap-0.5 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur-md">
+                  <button
+                    type="button"
+                    onClick={() => step(-1)}
+                    aria-label="Previous animation"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={anim.id}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16 }}
+                      className="min-w-[9.5rem] px-1 text-center text-[12.5px] font-medium text-white"
+                    >
+                      {anim.name}
+                    </motion.span>
+                  </AnimatePresence>
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    aria-label="Next animation"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-2.5 grid grid-cols-[1.35fr_1fr_1fr_auto] gap-2 lg:mt-3">
+              <button
+                type="button"
+                onClick={() => copy("code")}
+                className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-semibold text-black transition-[filter,transform] hover:brightness-110 active:scale-[0.98]"
+                style={{ backgroundColor: accent }}
+              >
+                {copied === "code" ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
+                <span className="truncate">
+                  {copied === "code" ? "Copied" : <>Copy<span className="hidden sm:inline"> component</span></>}
+                </span>
+              </button>
+              <ActionButton
+                onClick={() => copy("ai")}
+                done={copied === "ai"}
+                icon={<Sparkles className="h-4 w-4 shrink-0" />}
+                label="Copy for AI"
+                short="AI"
+              />
+              <ActionButton
+                onClick={() => copy("link")}
+                done={copied === "link"}
+                icon={<Link2 className="h-4 w-4 shrink-0" />}
+                label="Copy link"
+                short="Link"
+              />
+              <button
+                type="button"
+                onClick={() => (codeOpen ? setCodeOpen(false) : openCode())}
+                aria-expanded={codeOpen}
+                aria-label={codeOpen ? "Hide code" : "View code"}
+                className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] transition-colors active:scale-[0.98] ${
+                  codeOpen
+                    ? "border-white/20 bg-white/[0.1] text-white"
+                    : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/20 hover:text-white"
+                }`}
+              >
+                <Code2 className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">{codeOpen ? "Hide code" : "View code"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Controls */}
+          <section
+            aria-label={`${anim.name} controls`}
+            className="h-fit rounded-[18px] border border-white/[0.07] bg-[#121115] p-2"
+          >
+            <div className="flex items-center justify-between px-1.5 pb-2 pt-1">
+              <span className="text-[12px] font-medium text-zinc-400">
+                Tune <span className="text-zinc-200">{anim.name}</span>
+              </span>
+              <button
+                type="button"
+                onClick={reset}
+                disabled={isDefault}
+                className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <div className="col-span-2">
+                <SelectCell
+                  label="Theme"
+                  value={themeIsCustom ? "custom" : cfg.theme}
+                  onChange={(v) => v in THEME_MAP && applyTheme(v as ThemeId)}
+                  leading={
+                    <span className="flex -space-x-1">
+                      {cfg.colors.map((c, i) => (
+                        <span key={i} className="h-3 w-3 rounded-full ring-1 ring-black/60" style={{ backgroundColor: c }} />
+                      ))}
+                    </span>
+                  }
+                  options={[
+                    ...WAVE_THEMES.map((t) => ({ value: t.id, label: t.name })),
+                    ...(themeIsCustom ? [{ value: "custom", label: "Custom", disabled: true }] : []),
+                  ]}
+                />
+              </div>
+
+              {anim.colorLabels.map((label, i) => (
+                <ColorCell
+                  key={label}
+                  label={label}
+                  value={swatches[i]}
+                  onChange={(hex) => (i === 0 ? update({ bg: hex }) : setColor((i - 1) as 0 | 1 | 2, hex))}
+                />
+              ))}
+
+              {anim.params.map((p) => (
+                <SliderCell
+                  key={p.key}
+                  label={p.label}
+                  value={cfg.params[p.key] ?? p.default}
+                  min={p.min}
+                  max={p.max}
+                  step={p.step}
+                  defaultValue={p.default}
+                  onChange={(v) => setParam(p.key, v)}
+                />
+              ))}
+
+              <SliderCell
+                label={COMMON_PARAMS.mouse.label}
+                min={COMMON_PARAMS.mouse.min}
+                max={COMMON_PARAMS.mouse.max}
+                step={COMMON_PARAMS.mouse.step}
+                value={cfg.mouse}
+                defaultValue={COMMON_PARAMS.mouse.default}
+                onChange={(v) => update({ mouse: v })}
+              />
+              <SliderCell
+                label={COMMON_PARAMS.grain.label}
+                min={COMMON_PARAMS.grain.min}
+                max={COMMON_PARAMS.grain.max}
+                step={COMMON_PARAMS.grain.step}
+                value={cfg.grain}
+                defaultValue={COMMON_PARAMS.grain.default}
+                onChange={(v) => update({ grain: v })}
+              />
+              <ToggleCell label="Auto cursor" checked={cfg.autopilot} onChange={(v) => update({ autopilot: v })} />
+              <ToggleCell label="Pause" checked={cfg.paused} onChange={(v) => update({ paused: v })} />
+            </div>
+
+            <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-zinc-500">
+              Drag a bar to change it, double-click to reset. Auto cursor keeps the effect moving while your pointer is
+              away.
+            </p>
+          </section>
+        </div>
+
+        {/* Code */}
+        <div ref={codeRef} className="scroll-mt-4">
+          <AnimatePresence initial={false}>
+            {codeOpen && (
+              <motion.section
+                aria-label="Code"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="mt-5 overflow-hidden rounded-[18px] border border-white/[0.09] bg-[#0f0e12]">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-2.5 py-1.5">
+                    <div role="tablist" aria-label="Code files" className="flex items-center gap-1">
+                      {(
+                        [
+                          ["component", fileName],
+                          ["usage", "Hero.tsx"],
+                        ] as const
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          role="tab"
+                          aria-selected={codeTab === id}
+                          onClick={() => setCodeTab(id)}
+                          className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 font-mono text-[11px] transition-colors active:scale-[0.97] ${
+                            codeTab === id
+                              ? "bg-white/[0.1] text-white"
+                              : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => copy("tab")}
+                      className="flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 font-mono text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-[0.97]"
+                    >
+                      {copied === "tab" ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      {copied === "tab" ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <pre
+                    data-code-tab={codeTab}
+                    className="max-h-[480px] overflow-auto px-4 py-4 font-mono text-[11.5px] leading-[1.7] text-zinc-300 sm:px-5 sm:text-[12px]"
+                  >
+                    {code}
+                  </pre>
+                  <div className="border-t border-white/[0.07] px-4 py-2.5 font-mono text-[10.5px] text-zinc-500">
+                    Needs only React · WebGL1 &amp; WebGL2 · works in Next.js and Vite
+                  </div>
+                </div>
+              </motion.section>
+            )}
+          </AnimatePresence>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function Thumb({ src, bg, active }: { src?: string; bg: string; active: boolean }) {
+  return (
+    <span
+      className={`relative block h-12 w-[72px] shrink-0 overflow-hidden rounded-[10px] ring-1 transition-shadow ${
+        active ? "ring-white/40" : "ring-white/10"
+      }`}
+      style={{ backgroundColor: bg }}
+    >
+      {src && (
+        <img src={src} alt="" className="h-full w-full object-cover" draggable={false} />
+      )}
+    </span>
+  );
+}
+
+function HeartButton({ active, onClick }: { active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={active ? "Remove heart" : "Heart this animation"}
+      className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 backdrop-blur-md transition-colors hover:bg-black/55 active:scale-95"
+    >
+      <motion.span
+        key={active ? "on" : "off"}
+        initial={active ? { scale: 0.4 } : false}
+        animate={{ scale: 1 }}
+        transition={{ type: "spring", stiffness: 520, damping: 14 }}
+        className="flex"
+      >
+        <Heart className={`h-4 w-4 ${active ? "fill-rose-500 text-rose-500" : "text-zinc-200"}`} />
+      </motion.span>
+    </button>
+  );
+}
+
+function ActionButton({
+  onClick,
+  done,
+  icon,
+  label,
+  short,
+}: {
+  onClick: () => void;
+  done: boolean;
+  icon: ReactNode;
+  label: string;
+  short: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={done ? "Copied" : label}
+      className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-[13px] text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-white active:scale-[0.98]"
+    >
+      {done ? <Check className="h-4 w-4 shrink-0 text-emerald-400" /> : icon}
+      <span className="truncate">
+        {done ? "Copied" : <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></>}
+      </span>
+    </button>
+  );
+}

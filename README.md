@@ -14,8 +14,17 @@ component that works the moment you paste it.
   - `GradientWaves.tsx` is the whole component, with your tuned values baked in. It needs only React.
   - `Hero.tsx` shows how to place it on a page.
   - Copy works even where the browser blocks the clipboard API.
-- **Section pages**: Animations, Slides & Video, Wallpapers and Palettes, linked from the header. They show
-  "Coming soon" for now; Gradient Waves lives on the homepage.
+- **Animations page** (`/animations/`): four more GPU shaders, each with its own maths: **Thermal LED Matrix**,
+  **Liquid Chrome**, **Neon Topography** and **Hyperspeed Warp**. One large live stage (one WebGL context, the
+  shader swaps in place), a picker with still thumbnails, and a tuner for theme, four colours, four motion controls,
+  mouse strength, grain, auto cursor and pause. Every change eases in; every shader follows the pointer and adds
+  anti-banding grain.
+  - **Copy component**: the whole `ThermalLED.tsx` (etc.), your values baked in, React only.
+  - **Copy for AI**: a ready prompt for an AI coding assistant, with setup steps, props and the component.
+  - **Copy link**: a URL that reopens your exact look.
+  - **Heart**: saved in this browser and shown in the picker.
+  - Works on phones: swipeable picker, stage that stays in view while you tune, touch-friendly sliders.
+- **Section pages**: Slides & Video, Wallpapers and Palettes show "Coming soon" for now.
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
 ## Using the copied code
@@ -48,12 +57,24 @@ The live preview and the copied file come from the same source, `src/components/
 `src/generated/gradientWavesSource.ts`. `src/lib/exportCode.ts` then swaps in your values between the
 `kinetix:defaults` markers. A test fails if the generated copy ever goes stale.
 
+The Animations page works the same way. `src/lib/shaderRuntime.ts` holds the drawing code every shader shares
+(WebGL1/2 setup, easing, pointer trail, auto cursor, off-screen pause, resolution that drops when frames run slow).
+The part between its `kinetix:runtime` markers is pasted into each copied component by `src/lib/shaderExport.ts`,
+and a test type-checks every copied component as if it were pasted into a fresh React project.
+
+### Adding an animation
+
+1. Write the fragment shader in `src/shaders/<name>.ts`, wrapped in `withPrelude(...)`. It gets `u_time`, `u_res`,
+   `u_mouse`, `u_trail`, four colours and its three controls in `u_p`; finish with `gl_FragColor = vec4(kxFinish(col), 1.0);`.
+2. Add an entry to `src/lib/animations.ts` (name, component name, colour labels, four controls) and append it to
+   `ANIMATIONS`. The page, picker, share links and copied code all pick it up.
+
 ## Run locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # export + clipboard tests
+npm test           # export, share link and clipboard tests
 npm run typecheck
 npm run build      # static site in out/
 ```
