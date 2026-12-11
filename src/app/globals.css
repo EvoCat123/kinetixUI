@@ -15,7 +15,9 @@ body {
   background-color: #09090b;
   color: #fafafa;
   min-height: 100vh;
+  /* clip, not hidden: hidden makes body its own scroll box, which stops sticky elements from sticking. */
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

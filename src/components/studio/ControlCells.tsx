@@ -1,7 +1,6 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { formatValue, snapToStep } from "@/lib/animations";
 
 const CELL = "relative h-11 select-none overflow-hidden rounded-xl bg-[#1b1a1f] text-[13px]";
@@ -127,44 +126,6 @@ export function SliderCell({ label, value, min, max, step, defaultValue, onChang
   );
 }
 
-interface SelectCellProps {
-  label: string;
-  value: string;
-  options: { value: string; label: string; disabled?: boolean }[];
-  onChange: (value: string) => void;
-  /** Shown before the chosen option's name. */
-  leading?: ReactNode;
-}
-
-/** A dropdown that looks like the other cells. The native select opens on tap, so phones get their own picker. */
-export function SelectCell({ label, value, options, onChange, leading }: SelectCellProps) {
-  const current = options.find((o) => o.value === value);
-  return (
-    <label
-      className={`${CELL} flex cursor-pointer items-center justify-between gap-2 px-3.5 transition-colors hover:bg-[#1f1e24] focus-within:ring-2 focus-within:ring-white/35`}
-    >
-      <span className="text-zinc-400">{label}</span>
-      <span className="flex min-w-0 items-center gap-2 text-white">
-        {leading}
-        <span className="truncate">{current?.label}</span>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-      </span>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 cursor-pointer opacity-0"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 interface ToggleCellProps {
   label: string;
   checked: boolean;
@@ -196,23 +157,22 @@ export function ToggleCell({ label, checked, onChange }: ToggleCellProps) {
   );
 }
 
-interface ColorCellProps {
+interface SwatchTileProps {
   label: string;
   value: string;
   onChange: (hex: string) => void;
 }
 
-/** One colour: a swatch and its name. Tapping opens the system colour picker. */
-export function ColorCell({ label, value, onChange }: ColorCellProps) {
+/** One colour as a big tappable swatch with its name and hex. Tapping opens the system colour picker. */
+export function SwatchTile({ label, value, onChange }: SwatchTileProps) {
   return (
-    <label
-      className={`${CELL} flex cursor-pointer items-center gap-2.5 px-3 transition-colors hover:bg-[#1f1e24] focus-within:ring-2 focus-within:ring-white/35`}
-    >
-      <span className="h-5 w-5 shrink-0 rounded-md ring-1 ring-white/20" style={{ backgroundColor: value }} />
-      <span className="min-w-0">
-        <span className="block truncate text-[12px] leading-tight text-zinc-300">{label}</span>
-        <span className="block font-mono text-[10px] uppercase leading-tight text-zinc-500">{value.replace("#", "")}</span>
-      </span>
+    <label className="group relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-white/[0.08] bg-black/35 p-1.5 pb-2 transition-colors hover:border-white/20 focus-within:ring-2 focus-within:ring-white/35">
+      <span
+        className="h-8 w-full rounded-lg ring-1 ring-white/15 transition-transform duration-150 group-active:scale-[0.96]"
+        style={{ backgroundColor: value }}
+      />
+      <span className="max-w-full truncate font-mono text-[9.5px] uppercase tracking-wide text-zinc-300">{label}</span>
+      <span className="font-mono text-[9.5px] uppercase leading-none text-zinc-500">{value.replace("#", "")}</span>
       <input
         type="color"
         aria-label={`${label} colour`}

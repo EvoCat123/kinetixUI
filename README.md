@@ -16,14 +16,14 @@ component that works the moment you paste it.
   - Copy works even where the browser blocks the clipboard API.
 - **Animations page** (`/animations/`): four more GPU shaders, each with its own maths: **Thermal LED Matrix**,
   **Liquid Chrome**, **Neon Topography** and **Hyperspeed Warp**. One large live stage (one WebGL context, the
-  shader swaps in place), a picker with still thumbnails, and a tuner for theme, four colours, four motion controls,
-  mouse strength, grain, auto cursor and pause. Every change eases in; every shader follows the pointer and adds
-  anti-banding grain.
+  shader swaps in place) with previous/next arrows, an always-open Presets panel with four colour swatches, and a
+  tuner for four motion controls, mouse strength, grain, auto cursor and pause. Every change eases in; every shader
+  follows the pointer and adds anti-banding grain.
   - **Copy component**: the whole `ThermalLED.tsx` (etc.), your values baked in, React only.
   - **Copy for AI**: a ready prompt for an AI coding assistant, with setup steps, props and the component.
   - **Copy link**: a URL that reopens your exact look.
-  - **Heart**: saved in this browser and shown in the picker.
-  - Works on phones: swipeable picker, stage that stays in view while you tune, touch-friendly sliders.
+  - **Heart**: saved in this browser.
+  - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour swatches.
 - **Section pages**: Slides & Video, Wallpapers and Palettes show "Coming soon" for now.
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
@@ -67,7 +67,7 @@ and a test type-checks every copied component as if it were pasted into a fresh 
 1. Write the fragment shader in `src/shaders/<name>.ts`, wrapped in `withPrelude(...)`. It gets `u_time`, `u_res`,
    `u_mouse`, `u_trail`, four colours and its three controls in `u_p`; finish with `gl_FragColor = vec4(kxFinish(col), 1.0);`.
 2. Add an entry to `src/lib/animations.ts` (name, component name, colour labels, four controls) and append it to
-   `ANIMATIONS`. The page, picker, share links and copied code all pick it up.
+   `ANIMATIONS`. The page, the stage arrows, share links and copied code all pick it up.
 
 ## Run locally
 
