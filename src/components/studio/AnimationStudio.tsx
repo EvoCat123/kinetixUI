@@ -75,12 +75,6 @@ const BELOW_STAGE =
 const initialConfigs = () =>
   Object.fromEntries(ANIMATIONS.map((a) => [a.id, defaultConfig(a)])) as Record<string, ShaderConfig>;
 
-/** A small tile in an animation's current colours, for the sidebar list. */
-const tileBackground = (cfg: ShaderConfig) => {
-  const [a, b = a, c = b] = cfg.colors;
-  return `radial-gradient(circle at 72% 24%, ${c} 0%, transparent 48%), linear-gradient(140deg, ${cfg.bg} 8%, ${a} 48%, ${b} 100%)`;
-};
-
 /**
  * The Animations section: a gallery of every animation (/animations/) and the editor for one
  * (/animations/<id>/). Both live in the section's layout, so switching between them keeps what was tuned and the
@@ -441,20 +435,12 @@ export function AnimationStudio() {
                         e.preventDefault();
                         if (!active) open(a.id);
                       }}
-                      className={`relative flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:scale-[0.98] ${
+                      className={`relative flex h-10 items-center gap-3 rounded-xl px-3 transition-colors active:scale-[0.98] ${
                         active ? "text-white" : "text-zinc-300 hover:bg-white/[0.04] hover:text-white"
                       }`}
                     >
                       {active && <SidebarHighlight />}
-                      <span
-                        aria-hidden
-                        className="relative h-9 w-9 shrink-0 rounded-[10px] ring-1 ring-inset ring-white/10"
-                        style={{ background: tileBackground(configs[a.id]) }}
-                      />
-                      <span className="relative min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-medium">{a.name}</span>
-                        <span className="block truncate text-[11.5px] text-zinc-500">{a.tagline}</span>
-                      </span>
+                      <span className="relative min-w-0 flex-1 truncate text-[13px] font-medium">{a.name}</span>
                       {favorites.includes(a.id) && (
                         <Heart className="relative h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" aria-label="Hearted" />
                       )}
