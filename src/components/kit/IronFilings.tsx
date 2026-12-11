@@ -3,7 +3,7 @@
 /**
  * IronFilings — Thousands of iron filings lining up along the field of two draggable bar magnets.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/magnet-board/
+ * https://evocat123.github.io/kinetixUI/components/#magnet-board
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

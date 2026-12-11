@@ -1,35 +1,41 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { NAV_ITEMS } from "@/lib/nav";
 
 const appDir = fileURLToPath(new URL("../app", import.meta.url));
+/** The app folder and its route groups, such as (studio): a page in any of them is served at the same path. */
+const pageRoots = [appDir, ...readdirSync(appDir).filter((d) => /^\(.+\)$/.test(d)).map((d) => `${appDir}/${d}`)];
+const hasPage = (href: string) => pageRoots.some((root) => existsSync(`${root}${href}page.tsx`));
 
 describe("NAV_ITEMS", () => {
-  it("lists Animations, the eight interactive components and Wallpapers, in that order", () => {
-    expect(NAV_ITEMS.map((n) => n.label)).toEqual([
-      "Animations",
-      "ScratchCard",
-      "XRayLens",
-      "PolaroidDevelop",
-      "BubbleChat",
-      "ShutterCard",
-      "TapeDeck",
-      "HeatTouch",
-      "MagnetBoard",
-      "Wallpapers",
-    ]);
+  it("is just Components: the animations and every interactive component are in one gallery", () => {
+    expect(NAV_ITEMS.map((n) => n.label)).toEqual(["Components"]);
   });
 
   it("links only to pages that exist, so no header link is a 404", () => {
     for (const item of NAV_ITEMS) {
-      expect(existsSync(`${appDir}${item.href}page.tsx`), item.href).toBe(true);
+      expect(hasPage(item.href), item.href).toBe(true);
     }
   });
 
   it("has no pages left for the sections that were taken out", () => {
-    for (const gone of ["slides-video", "palettes"]) {
-      expect(existsSync(`${appDir}/${gone}/page.tsx`), gone).toBe(false);
+    const gone = [
+      "slides-video",
+      "palettes",
+      // The nine kinds of component are sections of the Components gallery now, not pages of their own.
+      "scratch-card",
+      "x-ray-lens",
+      "polaroid-develop",
+      "bubble-chat",
+      "shutter-card",
+      "tape-deck",
+      "heat-touch",
+      "magnet-board",
+      "wallpapers",
+    ];
+    for (const page of gone) {
+      expect(hasPage(`/${page}/`), page).toBe(false);
     }
   });
 

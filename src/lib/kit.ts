@@ -1,6 +1,4 @@
-import type { NavId } from "@/lib/nav";
-
-/** One component on a kit page. Its code lives in src/components/kit/<componentName>.tsx. */
+/** One component on the Components page. Its code lives in src/components/kit/<componentName>.tsx. */
 export interface KitDemo {
   id: string;
   name: string;
@@ -13,16 +11,33 @@ export interface KitDemo {
   resettable: boolean;
   /** It plays sound once someone presses play. */
   sound?: boolean;
+  /**
+   * It draws with WebGL. Browsers allow only about 16 WebGL canvases on a page, and the gallery's animations use
+   * most of them, so these run only while on screen.
+   */
+  webgl?: boolean;
 }
 
-export interface KitPageDef {
-  id: Exclude<NavId, "animations">;
+/** A kind of component: a section of the Components gallery, with an anchor of its id (/components/#scratch-card). */
+export type KitSectionId =
+  | "scratch-card"
+  | "x-ray-lens"
+  | "polaroid-develop"
+  | "bubble-chat"
+  | "shutter-card"
+  | "tape-deck"
+  | "heat-touch"
+  | "magnet-board"
+  | "wallpapers";
+
+export interface KitSection {
+  id: KitSectionId;
   title: string;
   blurb: string;
   demos: [KitDemo, KitDemo];
 }
 
-export const KIT_PAGES: KitPageDef[] = [
+export const KIT_SECTIONS: KitSection[] = [
   {
     id: "scratch-card",
     title: "ScratchCard",
@@ -45,6 +60,7 @@ export const KIT_PAGES: KitPageDef[] = [
           "A coupon behind a holographic sticker whose rainbow shifts as the pointer moves. Scratch it to reveal a discount code, then click the code to copy it.",
         hint: "Drag to scratch, then click the code.",
         resettable: true,
+        webgl: true,
       },
     ],
   },
@@ -86,6 +102,7 @@ export const KIT_PAGES: KitPageDef[] = [
           "An instant photo slides out of the camera blank and develops over about eight seconds, from murky teal to warm full colour. Shaking it hurries it along.",
         hint: "Click the camera, then drag the photo back and forth to shake it.",
         resettable: true,
+        webgl: true,
       },
       {
         id: "darkroom-tray",
@@ -95,6 +112,7 @@ export const KIT_PAGES: KitPageDef[] = [
           "A black-and-white print in a developer tray under a red safelight. The picture rises out of white paper while the liquid rocks.",
         hint: "Click the tray to rock it.",
         resettable: true,
+        webgl: true,
       },
     ],
   },
@@ -187,6 +205,7 @@ export const KIT_PAGES: KitPageDef[] = [
           "Heat from the pointer spreads and cools, seen through a thermal camera in ironbow colours, with a live temperature reading at the crosshair.",
         hint: "Move around, or hold the button down to heat one spot.",
         resettable: true,
+        webgl: true,
       },
       {
         id: "liquid-crystal",
@@ -196,6 +215,7 @@ export const KIT_PAGES: KitPageDef[] = [
           "A glossy black heat-sensitive surface, like a mood ring: touching it leaves rainbow prints that slowly fade back to black.",
         hint: "Press and hold, then drag.",
         resettable: true,
+        webgl: true,
       },
     ],
   },
@@ -237,6 +257,7 @@ export const KIT_PAGES: KitPageDef[] = [
           "A live lock screen: moonlit dunes under slowly turning stars, with the clock tucked behind the crest of the dune.",
         hint: "Drag sideways to move the moon.",
         resettable: false,
+        webgl: true,
       },
       {
         id: "tide-clock",
@@ -245,17 +266,25 @@ export const KIT_PAGES: KitPageDef[] = [
         description: "A desktop wallpaper that follows the time of day over the sea: dawn, noon, sunset, then stars.",
         hint: "Drag the time slider, or leave it on your own clock.",
         resettable: false,
+        webgl: true,
       },
     ],
   },
 ];
 
-export const KIT_DEMOS: KitDemo[] = KIT_PAGES.flatMap((p) => p.demos);
+export const KIT_DEMOS: KitDemo[] = KIT_SECTIONS.flatMap((s) => s.demos);
 
-export function kitPage(id: KitPageDef["id"]): KitPageDef {
-  const page = KIT_PAGES.find((p) => p.id === id);
-  if (!page) throw new Error(`No kit page "${id}"`);
-  return page;
+export function kitSection(id: KitSectionId): KitSection {
+  const section = KIT_SECTIONS.find((s) => s.id === id);
+  if (!section) throw new Error(`No kit section "${id}"`);
+  return section;
+}
+
+/** The section a component is in. */
+export function kitSectionOf(demo: KitDemo): KitSection {
+  const section = KIT_SECTIONS.find((s) => s.demos.some((d) => d.id === demo.id));
+  if (!section) throw new Error(`No kit section holds "${demo.id}"`);
+  return section;
 }
 
 export function kitDemo(id: string): KitDemo {
@@ -263,3 +292,24 @@ export function kitDemo(id: string): KitDemo {
   if (!demo) throw new Error(`No kit component "${id}"`);
   return demo;
 }
+
+/** What the gallery's search reads for each component: its kind stands in for a category, the kind's blurb for a tagline. */
+export interface KitSearchItem {
+  id: string;
+  name: string;
+  category: string;
+  tagline: string;
+  description: string;
+  componentName: string;
+}
+
+export const KIT_SEARCH_ITEMS: KitSearchItem[] = KIT_SECTIONS.flatMap((s) =>
+  s.demos.map((d) => ({
+    id: d.id,
+    name: d.name,
+    category: s.title,
+    tagline: s.blurb,
+    description: `${d.description} ${d.hint}`,
+    componentName: d.componentName,
+  }))
+);

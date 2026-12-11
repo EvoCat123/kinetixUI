@@ -3,7 +3,7 @@
 /**
  * CassetteDeck — A cassette deck with turning reels, latching keys and meters that bounce to a built-in tune.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/tape-deck/
+ * https://evocat123.github.io/kinetixUI/components/#tape-deck
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

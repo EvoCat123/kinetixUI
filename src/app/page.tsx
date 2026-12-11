@@ -171,7 +171,7 @@ export default function HomePage() {
         <div className={`${PAGE_EDGES} flex flex-col justify-between gap-6 lg:flex-row lg:items-end`}>
           <div className="max-w-3xl">
             <Link
-              href="/animations/"
+              href="/components/"
               className="group mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white active:scale-[0.98]"
             >
               <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">Live</span>
@@ -208,7 +208,7 @@ export default function HomePage() {
             Sculpted WebGL waves in {COUNT_WORDS[WAVE_THEMES.length] ?? WAVE_THEMES.length} live color themes,{" "}
             <span className="text-zinc-200">{THEME_NAMES}</span>, plus{" "}
             <Link
-              href="/animations/"
+              href="/components/"
               className="text-zinc-200 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
             >
               12+ GPU animations

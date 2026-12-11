@@ -14,7 +14,11 @@ component that works the moment you paste it.
   - `GradientWaves.tsx` is the whole component, with your tuned values baked in. It needs only React.
   - `Hero.tsx` shows how to place it on a page.
   - Copy works even where the browser blocks the clipboard API.
-- **Animations page** (`/animations/`): a gallery of 12 cards, three across, each with its own maths:
+- **Components** (`/components/`, the only link in the header): one gallery of the 12 animations and the 18
+  interactive components, with one search box and one row of filters (All, Animations, then each kind of component)
+  for all 30. On wide screens the left sidebar lists all of them. The old `/animations/` address opens the same
+  gallery.
+- **Animations**: 12 cards, three across, each with its own maths:
   - Backgrounds: **Liquid Chrome**, **Neon Topography**, **Hyperspeed Warp**
   - Nature: **Cherry Blossom** (petals on the wind, cursor stirs a gust), **Mountain Mist** (parallax ridges and
     fog), **Northern Lights** (aurora over a lake), **Firefly Forest** (fireflies drift toward the cursor)
@@ -37,9 +41,9 @@ component that works the moment you paste it.
   - **Copy link**: a URL that reopens your exact look.
   - **Heart**: saved in this browser.
   - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour picker.
-- **Header**: Animations, then ScratchCard, XRayLens, PolaroidDevelop, BubbleChat, ShutterCard, TapeDeck,
-  HeatTouch, MagnetBoard and Wallpapers.
-- **Component pages**: each of those nine pages has two live, interactive React components. Each card has
+- **Interactive components**: 18 live React components below the animations, two of each kind, in sections you can
+  link to (`/components/#scratch-card`). The WebGL ones run only while on screen, so the page stays under the
+  browser's limit on WebGL canvases. Each card has
   **Copy component** (the whole `.tsx` file, React only), **Copy for AI**, and **Reset** where there's something
   to start over.
   - ScratchCard: **Gold Foil Ticket** (scratch gold foil off a prize ticket; confetti when it's cleared), **Holo
@@ -90,17 +94,17 @@ The live preview and the copied file come from the same source, `src/components/
 `src/generated/gradientWavesSource.ts`. `src/lib/exportCode.ts` then swaps in your values between the
 `kinetix:defaults` markers. A test fails if the generated copy ever goes stale.
 
-The Animations page works the same way. `src/lib/shaderRuntime.ts` holds the drawing code every shader shares
+The animations work the same way. `src/lib/shaderRuntime.ts` holds the drawing code every shader shares
 (WebGL1/2 setup, easing, pointer trail, auto cursor, off-screen pause, resolution that drops when frames run slow, no
 redraw while nothing on the canvas changes, and the GPU context handed back as soon as the canvas goes away).
 The part between its `kinetix:runtime` markers is pasted into each copied component by `src/lib/shaderExport.ts`,
 and a test type-checks every copied component as if it were pasted into a fresh React project.
 
-The component pages work the same way. Each component is one file in `src/components/kit/`, and every one shares
+The interactive components work the same way. Each one is one file in `src/components/kit/`, and every one shares
 `src/lib/kitRuntime.ts` (a canvas at device resolution, pointer tracking, frames only while on screen, and everything
 released on unmount). `src/lib/kitExport.ts` pastes the part between its `kinetix:kit` markers into the copied file
 in place of the runtime import, so a copied component needs only React; a test type-checks all of them that way.
-The list of pages and their cards is `src/lib/kit.ts`.
+The list of sections and their cards is `src/lib/kit.ts`.
 
 ### Adding an animation
 

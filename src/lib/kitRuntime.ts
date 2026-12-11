@@ -316,7 +316,11 @@ function kitMount(stage: HTMLElement, setup: (kit: Kit) => KitApi | void): () =>
   let visible = true;
   const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting), { rootMargin: "80px" });
   io.observe(stage);
-  const ro = new ResizeObserver(() => resizers.forEach((fit) => fit()));
+  // A hidden stage (display: none) measures 0 × 0: keep the last layout until it shows again.
+  const ro = new ResizeObserver(() => {
+    const r = stage.getBoundingClientRect();
+    if (r.width >= 1 && r.height >= 1) resizers.forEach((fit) => fit());
+  });
   ro.observe(stage);
 
   let raf = 0;

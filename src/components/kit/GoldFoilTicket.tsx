@@ -3,7 +3,7 @@
 /**
  * GoldFoilTicket — A prize ticket under metallic gold foil that catches the light; scratch it off and the rest falls away with confetti.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/scratch-card/
+ * https://evocat123.github.io/kinetixUI/components/#scratch-card
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

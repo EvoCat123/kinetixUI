@@ -3,7 +3,7 @@
 /**
  * InstantClassic — An instant camera whose photos slide out blank and develop; shake one to hurry it.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/polaroid-develop/
+ * https://evocat123.github.io/kinetixUI/components/#polaroid-develop
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

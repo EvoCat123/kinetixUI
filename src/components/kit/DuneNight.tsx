@@ -3,7 +3,7 @@
 /**
  * DuneNight — A live phone lock screen: moonlit dunes and turning stars, the clock behind the dune crest.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/wallpapers/
+ * https://evocat123.github.io/kinetixUI/components/#wallpapers
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

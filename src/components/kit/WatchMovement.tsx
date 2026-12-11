@@ -3,7 +3,7 @@
 /**
  * WatchMovement — A clean watch face; under the lens is the blueprint of the movement, every gear turning in time with the second hand.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/x-ray-lens/
+ * https://evocat123.github.io/kinetixUI/components/#x-ray-lens
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

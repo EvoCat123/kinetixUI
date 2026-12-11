@@ -3,7 +3,7 @@
 /**
  * LiquidCrystal — A glossy black heat-sensitive surface where touches leave rainbow rings that fade.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/heat-touch/
+ * https://evocat123.github.io/kinetixUI/components/#heat-touch
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
