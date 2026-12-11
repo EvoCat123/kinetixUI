@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, GitBranch, SlidersHorizontal, Sparkles } from "lucide-react";
+import { NAV_ITEMS, type NavId } from "@/lib/nav";
 
 const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
 
@@ -9,7 +10,7 @@ const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
 const HIT = "relative after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']";
 
 interface SiteHeaderProps {
-  current: "home" | "animations";
+  current: "home" | NavId;
   /** Colour for the logo glow and the main button. */
   accent: string;
   /** Homepage only: scrolls to the tuner. */
@@ -21,8 +22,8 @@ export function SiteHeader({ current, accent, onTune }: SiteHeaderProps) {
     "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-black transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
 
   return (
-    <header className="relative z-20 mx-auto flex max-w-[1220px] items-center justify-between gap-3 px-5 py-5 sm:px-8">
-      <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+    <header className="relative z-20 mx-auto flex max-w-[1220px] flex-wrap items-center gap-x-5 gap-y-4 px-5 py-5 sm:px-8 lg:flex-nowrap">
+      <div className="flex min-w-0 shrink-0 items-center gap-5">
         <Link href="/" className={`flex items-center gap-2.5 ${HIT}`} aria-label="kinetixUI home">
           <span
             className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/[0.06] transition-colors duration-500"
@@ -33,22 +34,37 @@ export function SiteHeader({ current, accent, onTune }: SiteHeaderProps) {
           <span className="text-[15px] font-semibold tracking-tight text-white">kinetixUI</span>
         </Link>
 
-        <span className="text-[13px] text-zinc-600" aria-hidden>
+        <span className="hidden text-[13px] text-zinc-600 lg:inline" aria-hidden>
           /
         </span>
-
-        <Link
-          href="/animations/"
-          aria-current={current === "animations" ? "page" : undefined}
-          className={`text-[13px] transition-colors active:opacity-70 ${HIT} ${
-            current === "animations" ? "text-white" : "text-zinc-400 hover:text-white"
-          }`}
-        >
-          Animations
-        </Link>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      {/* Phones and tablets: its own row under the logo. Wider: inline after the slash. */}
+      <nav
+        aria-label="Sections"
+        className="order-last -mx-5 -my-2 w-[calc(100%+2.5rem)] overflow-x-auto px-5 py-2 [scrollbar-width:none] sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8 lg:order-none lg:m-0 lg:mr-auto lg:w-auto lg:overflow-visible lg:p-0"
+      >
+        <ul className="flex items-center gap-5 whitespace-nowrap">
+          {NAV_ITEMS.map((item) => {
+            const active = current === item.id;
+            return (
+              <li key={item.id}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`text-[13px] transition-colors active:opacity-70 ${HIT} ${
+                    active ? "text-white" : "text-zinc-400 hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <a
           href={GITHUB_URL}
           target="_blank"
