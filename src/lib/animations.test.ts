@@ -26,6 +26,20 @@ describe("ANIMATIONS", () => {
     expect(ANIMATIONS.find((a) => a.id === "thermal-led")).toBeUndefined();
   });
 
+  it("ships batch 2: nine scenes, patterns and fractals", () => {
+    expect(ANIMATIONS.filter((a) => a.batch === 2).map((a) => a.name)).toEqual([
+      "Cherry Blossom",
+      "Event Horizon",
+      "Mountain Mist",
+      "Northern Lights",
+      "Rain on Glass",
+      "Firefly Forest",
+      "Sunset Grid",
+      "Halftone Pulse",
+      "Julia Bloom",
+    ]);
+  });
+
   it("has unique ids and component names", () => {
     expect(new Set(ANIMATIONS.map((a) => a.id)).size).toBe(ANIMATIONS.length);
     expect(new Set(ANIMATIONS.map((a) => a.componentName)).size).toBe(ANIMATIONS.length);

@@ -58,6 +58,12 @@ const KX_COLORS = 4;
 /** How often a trail point is laid down, in ms. */
 const KX_TRAIL_STEP = 80;
 const KX_VERT = "attribute vec2 a_pos;\nvoid main() {\n  gl_Position = vec4(a_pos, 0.0, 1.0);\n}\n";
+/**
+ * Canvases whose GPU context is about to be released. Browsers keep only about 16 contexts alive, so a context is
+ * handed back soon after its canvas goes away, unless the same canvas is set up again first (a new shader, or
+ * React running effects twice in development).
+ */
+const kxReleasing = new WeakMap<HTMLCanvasElement, ReturnType<typeof setTimeout>>();
 
 function kxHexToRgb(hex: string): KxRGB {
   const clean = hex.replace("#", "").trim();
@@ -182,6 +188,7 @@ function useKinetixShader(frag: string, values: KxValues) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    clearTimeout(kxReleasing.get(canvas));
 
     const attrs: WebGLContextAttributes = {
       alpha: false,
@@ -285,9 +292,16 @@ function useKinetixShader(frag: string, values: KxValues) {
     };
     const onRestored = () => {
       program = kxCreateProgram(gl, frag);
+      drawn.length = 0;
     };
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
+
+    // Every input of the last frame drawn. A frame that would draw the same picture is skipped: the canvas keeps
+    // showing it, so a still animation costs nothing.
+    const drawn: number[] = [];
+    const sameAsDrawn = (next: number[]) =>
+      next.length === drawn.length && next.every((n, i) => Math.abs(n - drawn[i]) < 1e-5);
 
     let raf = 0;
     let lastNow = performance.now();
@@ -339,9 +353,14 @@ function useKinetixShader(frag: string, values: KxValues) {
       const presenceTarget = !away ? 1 : drift ? 0.75 : 0;
       presence += (presenceTarget - presence) * (1 - Math.exp(-dt * 3));
 
+      // A point is laid only where the pointer has moved: a resting pointer leaves the trail to age out, so the
+      // picture can settle (and stop being redrawn).
       if (now - lastPush >= KX_TRAIL_STEP) {
-        points.unshift([mx, my, now]);
-        if (points.length > KX_TRAIL - 1) points.length = KX_TRAIL - 1;
+        const prev = points[0];
+        if (!prev || Math.hypot(mx - prev[0], my - prev[1]) > 1e-4) {
+          points.unshift([mx, my, now]);
+          if (points.length > KX_TRAIL - 1) points.length = KX_TRAIL - 1;
+        }
         lastPush = now;
       }
       const life = KX_TRAIL_STEP * (KX_TRAIL - 1);
@@ -375,6 +394,25 @@ function useKinetixShader(frag: string, values: KxValues) {
         slowFrames = 0;
       }
 
+      const inputs = [
+        canvas.width,
+        canvas.height,
+        time,
+        clock,
+        mx,
+        my,
+        presence * Math.max(0, cur.mouse),
+        Math.min(velocity, 4),
+        Math.max(0, cur.grain),
+        fade,
+        ...cur.bg,
+        ...cur.colors.flat(),
+        ...cur.params,
+        ...trail,
+      ];
+      if (sameAsDrawn(inputs)) return;
+      drawn.splice(0, drawn.length, ...inputs);
+
       program.draw({
         width: canvas.width,
         height: canvas.height,
@@ -406,6 +444,10 @@ function useKinetixShader(frag: string, values: KxValues) {
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       program?.dispose();
+      kxReleasing.set(
+        canvas,
+        setTimeout(() => gl.getExtension("WEBGL_lose_context")?.loseContext(), 0)
+      );
     };
   }, [frag]);
 
