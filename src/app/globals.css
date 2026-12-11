@@ -22,6 +22,69 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/*
+ * Edges that light up where the mouse is (src/lib/edgeGlow.ts sets --edge-x, --edge-y and --edge-on).
+ * --kx-glow is the colour, set by the page: on the Animations pages it is the homepage's colour.
+ */
+[data-edge="box"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: radial-gradient(
+    150px circle at var(--edge-x, -999px) var(--edge-y, -999px),
+    var(--kx-glow, #fb923c),
+    transparent 75%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: var(--edge-on, 0);
+  transition: opacity 0.2s ease-out;
+  pointer-events: none;
+}
+
+/* A sidebar's inner edge: a faint purple line, with a stripe of colour that follows the mouse up and down it. */
+.kx-edge-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 1px;
+  background: rgba(167, 139, 250, 0.13);
+  pointer-events: none;
+}
+.kx-edge-line::before,
+.kx-edge-line::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  opacity: var(--edge-on, 0);
+  transition: opacity 0.2s ease-out;
+}
+.kx-edge-line::before {
+  left: -0.5px;
+  right: -0.5px;
+  background: linear-gradient(
+    to bottom,
+    transparent calc(var(--edge-y, -999px) - 110px),
+    var(--kx-glow, #fb923c) var(--edge-y, -999px),
+    transparent calc(var(--edge-y, -999px) + 110px)
+  );
+}
+.kx-edge-line::after {
+  left: -10px;
+  right: -10px;
+  background: radial-gradient(
+    10px 100px at 50% var(--edge-y, -999px),
+    color-mix(in srgb, var(--kx-glow, #fb923c) 40%, transparent),
+    transparent
+  );
+}
+
 /* Subtle top-right micro dot-grid like high-craft studio landing pages */
 .kinetix-dots {
   background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);

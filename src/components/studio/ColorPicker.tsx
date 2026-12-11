@@ -85,13 +85,15 @@ interface ColorPickerProps {
   value: string;
   onChange: (hex: string) => void;
   className?: string;
+  /** Square on the left, the rest beside it, for a wide space. Stacked otherwise. */
+  wide?: boolean;
 }
 
 /**
  * A full colour picker: saturation and brightness square, hue bar, eyedropper (where the browser has one), a text
  * field that reads and writes Hex, RGB or HSL, and quick swatches. Every change is reported as "#rrggbb".
  */
-export function ColorPicker({ label, value, onChange, className = "" }: ColorPickerProps) {
+export function ColorPicker({ label, value, onChange, className = "", wide = false }: ColorPickerProps) {
   const valueHex = normalizeHex(value) ?? "#000000";
   const [state, setState] = useState(() => ({ hex: valueHex, hsv: hexToHsv(valueHex) }));
   // A colour from outside (a preset, another colour slot): follow it.
@@ -206,7 +208,7 @@ export function ColorPicker({ label, value, onChange, className = "" }: ColorPic
   const pureHue = hsvToHex({ h: hsv.h, s: 1, v: 1 });
 
   return (
-    <div className={className}>
+    <div className={`${wide ? "grid gap-x-5 gap-y-3.5 sm:grid-cols-2" : ""} ${className}`}>
       {/* Saturation across, brightness down */}
       <div
         ref={area}
@@ -219,7 +221,7 @@ export function ColorPicker({ label, value, onChange, className = "" }: ColorPic
         aria-valuetext={`Saturation ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`}
         onKeyDown={onAreaKey}
         {...areaDrag}
-        className="relative h-[184px] cursor-crosshair touch-none select-none rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#121115]"
+        className="relative h-[184px] min-h-full cursor-crosshair touch-none select-none rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#120f16]"
         style={{ backgroundColor: pureHue }}
       >
         <div
@@ -236,97 +238,99 @@ export function ColorPicker({ label, value, onChange, className = "" }: ColorPic
         />
       </div>
 
-      {/* Eyedropper + hue */}
-      <div className="mt-3.5 flex items-center gap-3">
-        {canPick && (
+      <div className={wide ? "min-w-0" : "mt-3.5"}>
+        {/* Eyedropper + hue */}
+        <div className="flex items-center gap-3">
+          {canPick && (
+            <button
+              type="button"
+              onClick={pickFromScreen}
+              aria-label="Pick a colour from the screen"
+              title="Pick a colour from the screen"
+              className={`${BOX} flex h-10 w-10 shrink-0 items-center justify-center text-zinc-300 hover:text-white active:scale-95`}
+            >
+              <Pipette className="h-[18px] w-[18px]" />
+            </button>
+          )}
+          <div
+            ref={hueBar}
+            role="slider"
+            tabIndex={0}
+            aria-label={`${label}: hue`}
+            aria-valuemin={0}
+            aria-valuemax={360}
+            aria-valuenow={Math.round(hsv.h)}
+            onKeyDown={onHueKey}
+            {...hueDrag}
+            className="relative h-[18px] flex-1 cursor-pointer touch-pan-y select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#120f16]"
+            style={{ background: HUE_GRADIENT }}
+          >
+            <span className={`${THUMB} top-1/2`} style={{ left: hueAt(hsv.h / 360), backgroundColor: pureHue }} />
+          </div>
+        </div>
+
+        {/* Format, value, copy */}
+        <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2">
           <button
             type="button"
-            onClick={pickFromScreen}
-            aria-label="Pick a colour from the screen"
-            title="Pick a colour from the screen"
-            className={`${BOX} flex h-10 w-10 shrink-0 items-center justify-center text-zinc-300 hover:text-white active:scale-95`}
+            onClick={() => {
+              setDraft(null);
+              setFormat(FORMATS[(FORMATS.indexOf(format) + 1) % FORMATS.length]);
+            }}
+            aria-label={`Showing ${FORMAT_NAME[format]}. Switch format`}
+            title="Switch between Hex, RGB and HSL"
+            className={`${BOX} h-10 min-w-[54px] px-3 text-[13px] text-zinc-300 hover:text-white active:scale-[0.97]`}
           >
-            <Pipette className="h-[18px] w-[18px]" />
+            {FORMAT_NAME[format]}
           </button>
-        )}
-        <div
-          ref={hueBar}
-          role="slider"
-          tabIndex={0}
-          aria-label={`${label}: hue`}
-          aria-valuemin={0}
-          aria-valuemax={360}
-          aria-valuenow={Math.round(hsv.h)}
-          onKeyDown={onHueKey}
-          {...hueDrag}
-          className="relative h-[18px] flex-1 cursor-pointer touch-pan-y select-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#121115]"
-          style={{ background: HUE_GRADIENT }}
-        >
-          <span className={`${THUMB} top-1/2`} style={{ left: hueAt(hsv.h / 360), backgroundColor: pureHue }} />
+          <input
+            type="text"
+            value={draft ?? formatColor(hex, format)}
+            onChange={(e) => onType(e.target.value)}
+            onBlur={finishTyping}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              else if (e.key === "Escape") setDraft(null);
+            }}
+            spellCheck={false}
+            autoComplete="off"
+            aria-label={`${label}: ${FORMAT_NAME[format]} value`}
+            className="h-10 min-w-0 rounded-xl bg-[#1d1c22] px-3 text-center text-[14px] tabular-nums text-white outline-none transition-[box-shadow,background-color] hover:bg-[#222127] focus:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]"
+          />
+          <button
+            type="button"
+            onClick={copy}
+            aria-label={copied ? "Copied" : `Copy ${FORMAT_NAME[format]} value`}
+            title={copied ? "Copied" : "Copy"}
+            className={`${BOX} flex h-10 w-10 items-center justify-center text-zinc-300 hover:text-white active:scale-95`}
+          >
+            {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+          </button>
+          <span className="col-start-2 mt-1.5 text-center text-[11px] text-zinc-500">{FORMAT_HINT[format]}</span>
         </div>
-      </div>
 
-      {/* Format, value, copy */}
-      <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2">
-        <button
-          type="button"
-          onClick={() => {
-            setDraft(null);
-            setFormat(FORMATS[(FORMATS.indexOf(format) + 1) % FORMATS.length]);
-          }}
-          aria-label={`Showing ${FORMAT_NAME[format]}. Switch format`}
-          title="Switch between Hex, RGB and HSL"
-          className={`${BOX} h-10 min-w-[54px] px-3 text-[13px] text-zinc-300 hover:text-white active:scale-[0.97]`}
-        >
-          {FORMAT_NAME[format]}
-        </button>
-        <input
-          type="text"
-          value={draft ?? formatColor(hex, format)}
-          onChange={(e) => onType(e.target.value)}
-          onBlur={finishTyping}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            else if (e.key === "Escape") setDraft(null);
-          }}
-          spellCheck={false}
-          autoComplete="off"
-          aria-label={`${label}: ${FORMAT_NAME[format]} value`}
-          className="h-10 min-w-0 rounded-xl bg-[#1d1c22] px-3 text-center text-[14px] tabular-nums text-white outline-none transition-[box-shadow,background-color] hover:bg-[#222127] focus:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]"
-        />
-        <button
-          type="button"
-          onClick={copy}
-          aria-label={copied ? "Copied" : `Copy ${FORMAT_NAME[format]} value`}
-          title={copied ? "Copied" : "Copy"}
-          className={`${BOX} flex h-10 w-10 items-center justify-center text-zinc-300 hover:text-white active:scale-95`}
-        >
-          {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-        </button>
-        <span className="col-start-2 mt-1.5 text-center text-[11px] text-zinc-500">{FORMAT_HINT[format]}</span>
-      </div>
-
-      {/* Quick swatches */}
-      <div className="mt-3 grid grid-cols-9 gap-1.5">
-        {SWATCHES.map((s) => {
-          const on = s === hex;
-          return (
-            <button
-              key={s}
-              type="button"
-              onClick={() => applyHex(s)}
-              aria-label={`Use ${s}`}
-              aria-pressed={on}
-              title={s}
-              className={`aspect-square rounded-[8px] transition-transform duration-150 ease-out active:scale-90 ${
-                on
-                  ? "ring-2 ring-white ring-offset-2 ring-offset-[#121115]"
-                  : "ring-1 ring-inset ring-white/[0.12] hover:scale-[1.08]"
-              }`}
-              style={{ backgroundColor: s }}
-            />
-          );
-        })}
+        {/* Quick swatches */}
+        <div className="mt-3 grid grid-cols-9 gap-1.5">
+          {SWATCHES.map((s) => {
+            const on = s === hex;
+            return (
+              <button
+                key={s}
+                type="button"
+                onClick={() => applyHex(s)}
+                aria-label={`Use ${s}`}
+                aria-pressed={on}
+                title={s}
+                className={`aspect-square rounded-[8px] transition-transform duration-150 ease-out active:scale-90 ${
+                  on
+                    ? "ring-2 ring-white ring-offset-2 ring-offset-[#120f16]"
+                    : "ring-1 ring-inset ring-white/[0.12] hover:scale-[1.08]"
+                }`}
+                style={{ backgroundColor: s }}
+              />
+            );
+          })}
+        </div>
       </div>
     </div>
   );

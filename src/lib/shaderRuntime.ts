@@ -356,7 +356,8 @@ function useKinetixShader(frag: string, values: KxValues) {
       }
 
       if (!v.paused && !reduceMotion) time += dt * Math.max(0, cur.speed);
-      if (!reduceMotion) clock = (clock + dt) % 1000;
+      // Paused or at speed 0, the grain holds still too, so nothing on the canvas moves.
+      if (!v.paused && v.speed > 0 && !reduceMotion) clock = (clock + dt) % 1000;
       fade = reduceMotion ? 1 : Math.min(1, fade + dt / 0.5);
 
       // Drop resolution when the device can't keep up; raise it again when it can.

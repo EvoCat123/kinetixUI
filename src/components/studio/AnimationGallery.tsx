@@ -4,6 +4,7 @@ import { useMemo, type MouseEvent } from "react";
 import Link from "next/link";
 import { KinetixShader } from "@/components/KinetixShader";
 import { isNew, toShaderValues, type AnimationDef, type ShaderConfig } from "@/lib/animations";
+import { stillValues, useHoverPlay } from "@/lib/hoverPlay";
 
 /** A plain left click. Cmd, Ctrl, Shift and middle clicks are left to the browser, so "open in new tab" works. */
 export function isPlainClick(e: MouseEvent) {
@@ -17,7 +18,7 @@ interface AnimationGalleryProps {
   onOpen: (id: string) => void;
 }
 
-/** Every animation as a card with a live preview, three across on wide screens. */
+/** Every animation as a card with a preview that plays while hovered, three across on wide screens. */
 export function AnimationGallery({ animations, configs, onOpen }: AnimationGalleryProps) {
   return (
     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
@@ -39,7 +40,11 @@ function AnimationCard({
   config: ShaderConfig;
   onOpen: (id: string) => void;
 }) {
-  const values = useMemo(() => toShaderValues(anim, config), [anim, config]);
+  const { playing, bind } = useHoverPlay();
+  const values = useMemo(() => {
+    const v = toShaderValues(anim, config);
+    return playing ? v : stillValues(v);
+  }, [anim, config, playing]);
 
   return (
     <Link
@@ -50,7 +55,9 @@ function AnimationCard({
         e.preventDefault();
         onOpen(anim.id);
       }}
-      className="group block rounded-[22px] border border-white/[0.06] bg-[#141318] p-2.5 outline-none transition-[border-color,background-color,transform] duration-200 ease-out hover:border-white/[0.13] hover:bg-[#18171d] focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.985]"
+      {...bind}
+      data-edge="box"
+      className="group relative block rounded-[22px] border border-[#a78bfa]/[0.1] bg-[#120f16] p-2.5 outline-none transition-[border-color,background-color,transform] duration-200 ease-out hover:border-[#a78bfa]/[0.16] hover:bg-[#16121b] focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.985]"
     >
       <div className="relative aspect-[16/10] overflow-hidden rounded-[15px]" style={{ backgroundColor: config.bg }}>
         <KinetixShader frag={anim.frag} values={values} className="absolute inset-0" />
