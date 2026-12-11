@@ -138,20 +138,24 @@ export function AnimationStudio() {
     return onHomeAccentChange(setHomeAccent);
   }, []);
 
-  // "/" jumps to the search box on show (the gallery's, or the sidebar's in the editor), unless someone is typing.
+  /** The search box on screen: the sidebar's on wide screens, else the gallery's own; null in a narrow editor. */
+  const visibleSearch = () =>
+    [searchRef.current, gallerySearchRef.current].find((el) => el && el.offsetParent !== null) ?? null;
+
+  // "/" jumps to the search box on screen, unless someone is typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const input = (inStudio ? searchRef : gallerySearchRef).current;
-      if (!input || input.offsetParent === null) return;
+      const input = visibleSearch();
+      if (!input) return;
       e.preventDefault();
       input.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [inStudio]);
+  }, []);
 
   /** Shows the gallery (null) or one animation, and puts it in the address bar. */
   const go = (id: string | null, how: "push" | "replace") => {
@@ -279,479 +283,342 @@ export function AnimationStudio() {
         }}
       />
 
-      <SiteHeader current="animations" accent={accent} wide={inStudio} />
+      <SiteHeader current="animations" accent={accent} wide />
 
-      <main className="relative z-10">
-        {/* Gallery. Hidden, not removed, while an animation is open, so its canvases don't get rebuilt. */}
-        <div hidden={inStudio} className="mx-auto max-w-[1320px] px-4 pb-20 pt-2 sm:px-8 sm:pt-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
-                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">New</span>
-                <span>{ANIMATIONS.length} GPU shaders · live tuning</span>
-              </div>
-              <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[46px]">
-                Animations
-              </h1>
+      {/*
+        Wide screens (1280px and up): the list of animations, with its search, on the left of both the gallery
+        and the editor, so it stays put while moving between them. Narrower screens: no sidebar.
+      */}
+      <main className="relative z-10 xl:grid xl:min-h-[calc(100svh-76px)] xl:grid-cols-[264px_minmax(0,1fr)]">
+        {/* Left: search and every animation */}
+        <aside
+          aria-label="All animations"
+          className={`relative hidden border-t ${EDGE} ${SURFACE} xl:block`}
+        >
+          <div className="sticky top-0 flex max-h-svh flex-col overflow-y-auto px-4 pb-8 pt-4">
+            <SearchField
+              inputRef={searchRef}
+              value={query}
+              onChange={setQuery}
+              onSubmit={() => {
+                if (results[0] && !(inStudio && results[0].id === activeId)) open(results[0].id);
+              }}
+              placeholder={`Filter ${ANIMATIONS.length} animations…`}
+            />
+
+            <Link
+              href="/animations/"
+              prefetch={false}
+              aria-current={inStudio ? undefined : "page"}
+              onClick={(e) => {
+                if (!isPlainClick(e)) return;
+                e.preventDefault();
+                if (inStudio) backToGallery();
+              }}
+              className={`relative mt-3 flex h-10 items-center gap-2.5 rounded-xl px-3 text-[13px] transition-colors active:scale-[0.98] ${
+                inStudio ? "text-zinc-400 hover:bg-white/[0.04] hover:text-white" : "text-white"
+              }`}
+            >
+              {!inStudio && <SidebarHighlight />}
+              <LayoutGrid className="relative h-4 w-4" />
+              <span className="relative">{inStudio ? "All animations" : "Viewing all animations"}</span>
+            </Link>
+
+            <div className="mt-4 flex items-center justify-between px-2.5 pb-2">
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Available</span>
+              <span className="font-mono text-[11px] text-zinc-600">
+                {query ? `${results.length}/${ANIMATIONS.length}` : ANIMATIONS.length}
+              </span>
             </div>
-            <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
-              Hover a card to play it. Open one to shape every colour and its motion, then copy a component that
-              works the moment you paste it.
-            </p>
-          </div>
 
-          <div className="mt-6 flex items-center gap-4 lg:mt-8">
-            <div className="w-full sm:max-w-[380px]">
-              <SearchField
-                inputRef={gallerySearchRef}
-                value={query}
-                onChange={setQuery}
-                onSubmit={() => {
-                  if (results[0]) open(results[0].id);
-                }}
-                placeholder={`Filter ${ANIMATIONS.length} animations…`}
-                size="md"
-              />
-            </div>
-            <p aria-live="polite" className="hidden shrink-0 font-mono text-[12px] text-zinc-500 sm:block">
-              {query.trim() ? `${results.length} of ${ANIMATIONS.length}` : ""}
-            </p>
-          </div>
+            <ul className="space-y-0.5">
+              {results.map((a) => {
+                const active = inStudio && a.id === activeId;
+                return (
+                  <li key={a.id}>
+                    <Link
+                      href={`/animations/${a.id}/`}
+                      prefetch={false}
+                      aria-current={active ? "page" : undefined}
+                      onClick={(e) => {
+                        if (!isPlainClick(e)) return;
+                        e.preventDefault();
+                        if (!active) open(a.id);
+                      }}
+                      className={`relative flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:scale-[0.98] ${
+                        active ? "text-white" : "text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                      }`}
+                    >
+                      {active && <SidebarHighlight />}
+                      <span
+                        aria-hidden
+                        className="relative h-9 w-9 shrink-0 rounded-[10px] ring-1 ring-inset ring-white/10"
+                        style={{ background: tileBackground(configs[a.id]) }}
+                      />
+                      <span className="relative min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-medium">{a.name}</span>
+                        <span className="block truncate text-[11.5px] text-zinc-500">{a.tagline}</span>
+                      </span>
+                      {favorites.includes(a.id) && (
+                        <Heart className="relative h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" aria-label="Hearted" />
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
 
-          <div className="mt-5">
-            <AnimationGallery animations={ANIMATIONS} visible={resultIds} configs={configs} onOpen={open} />
             {results.length === 0 && (
-              <div className={`rounded-[22px] border border-dashed ${EDGE} px-6 py-16 text-center`}>
-                <p className="text-[15px] text-zinc-300">Nothing matches “{query.trim()}”.</p>
-                <p className="mt-1.5 text-[13px] text-zinc-500">
-                  Try a name, a mood or a category, like “nature” or “neon”.{" "}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      gallerySearchRef.current?.focus();
-                    }}
-                    className="text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
-                  >
-                    Show all
-                  </button>
-                </p>
-              </div>
+              <p className="px-2.5 py-5 text-[12.5px] leading-relaxed text-zinc-500">
+                Nothing matches “{query.trim()}”.{" "}
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
+                >
+                  Show all
+                </button>
+              </p>
             )}
           </div>
-        </div>
+          <span data-edge="line" className="kx-edge-line right-0" />
+        </aside>
 
-        {/*
-          One animation's editor. Wide screens (1280px and up): the animation list on the left, and beside it the
-          stage with its colours, presets and motion under it. Narrow screens: one column, with the stage stuck to
-          the top.
-          The main column is `contents` there, so the stage stays stuck all the way down to the motion controls.
-        */}
-        <div
-          hidden={!inStudio}
-          className="px-4 pb-20 pt-2 sm:px-8 sm:pt-6 lg:grid lg:min-h-[calc(100svh-76px)] [&[hidden]]:hidden lg:grid-cols-[minmax(0,1fr)] lg:p-0 xl:grid-cols-[264px_minmax(0,1fr)]"
-        >
-          {/* Left: search and every animation */}
-          <aside
-            aria-label="All animations"
-            className={`relative hidden border-t ${EDGE} ${SURFACE} xl:block`}
-          >
-            <div className="sticky top-0 flex max-h-svh flex-col overflow-y-auto px-4 pb-8 pt-4">
-              <SearchField
-                inputRef={searchRef}
-                value={query}
-                onChange={setQuery}
-                onSubmit={() => {
-                  if (results[0] && results[0].id !== activeId) open(results[0].id);
-                }}
-                placeholder="Search animations"
-              />
-
-              <Link
-                href="/animations/"
-                prefetch={false}
-                onClick={(e) => {
-                  if (!isPlainClick(e)) return;
-                  e.preventDefault();
-                  backToGallery();
-                }}
-                className="mt-3 flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-white active:scale-[0.98]"
-              >
-                <LayoutGrid className="h-4 w-4" />
-                All animations
-              </Link>
-
-              <div className="mt-4 flex items-center justify-between px-2.5 pb-2">
-                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Available</span>
-                <span className="font-mono text-[11px] text-zinc-600">
-                  {query ? `${results.length}/${ANIMATIONS.length}` : ANIMATIONS.length}
-                </span>
+        <div className="min-w-0">
+          {/* Gallery. Hidden, not removed, while an animation is open, so its canvases don't get rebuilt. */}
+          <div hidden={inStudio} className="mx-auto max-w-[1320px] px-4 pb-20 pt-2 sm:px-8 sm:pt-6 xl:px-10">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
+                  <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">New</span>
+                  <span>{ANIMATIONS.length} GPU shaders · live tuning</span>
+                </div>
+                <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[46px]">
+                  Animations
+                </h1>
               </div>
+              <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
+                Hover a card to play it. Open one to shape every colour and its motion, then copy a component that
+                works the moment you paste it.
+              </p>
+            </div>
 
-              <ul className="space-y-0.5">
-                {results.map((a) => {
-                  const active = a.id === activeId;
-                  return (
-                    <li key={a.id}>
-                      <Link
-                        href={`/animations/${a.id}/`}
-                        prefetch={false}
-                        aria-current={active ? "page" : undefined}
-                        onClick={(e) => {
-                          if (!isPlainClick(e)) return;
-                          e.preventDefault();
-                          if (!active) open(a.id);
-                        }}
-                        className={`relative flex items-center gap-3 rounded-xl px-2 py-2 transition-colors active:scale-[0.98] ${
-                          active ? "text-white" : "text-zinc-300 hover:bg-white/[0.04] hover:text-white"
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="animations-sidebar-active"
-                            transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                            className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.06]"
-                          />
-                        )}
-                        <span
-                          aria-hidden
-                          className="relative h-9 w-9 shrink-0 rounded-[10px] ring-1 ring-inset ring-white/10"
-                          style={{ background: tileBackground(configs[a.id]) }}
-                        />
-                        <span className="relative min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-medium">{a.name}</span>
-                          <span className="block truncate text-[11.5px] text-zinc-500">{a.tagline}</span>
-                        </span>
-                        {favorites.includes(a.id) && (
-                          <Heart className="relative h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" aria-label="Hearted" />
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+            {/* Its own search box, for screens too narrow for the sidebar. */}
+            <div className="mt-6 flex items-center gap-4 lg:mt-8 xl:hidden">
+              <div className="w-full sm:max-w-[380px]">
+                <SearchField
+                  inputRef={gallerySearchRef}
+                  value={query}
+                  onChange={setQuery}
+                  onSubmit={() => {
+                    if (results[0]) open(results[0].id);
+                  }}
+                  placeholder={`Filter ${ANIMATIONS.length} animations…`}
+                  size="md"
+                />
+              </div>
+              <p aria-live="polite" className="hidden shrink-0 font-mono text-[12px] text-zinc-500 sm:block">
+                {query.trim() ? `${results.length} of ${ANIMATIONS.length}` : ""}
+              </p>
+            </div>
 
+            <div className="mt-5 xl:mt-8">
+              <AnimationGallery animations={ANIMATIONS} visible={resultIds} configs={configs} onOpen={open} />
               {results.length === 0 && (
-                <p className="px-2.5 py-5 text-[12.5px] leading-relaxed text-zinc-500">
-                  Nothing matches “{query.trim()}”.{" "}
-                  <button
-                    type="button"
-                    onClick={() => setQuery("")}
-                    className="text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
-                  >
-                    Show all
-                  </button>
-                </p>
+                <div className={`rounded-[22px] border border-dashed ${EDGE} px-6 py-16 text-center`}>
+                  <p className="text-[15px] text-zinc-300">Nothing matches “{query.trim()}”.</p>
+                  <p className="mt-1.5 text-[13px] text-zinc-500">
+                    Try a name, a mood or a category, like “nature” or “neon”.{" "}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery("");
+                        visibleSearch()?.focus();
+                      }}
+                      className="text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
+                    >
+                      Show all
+                    </button>
+                  </p>
+                </div>
               )}
             </div>
-            <span data-edge="line" className="kx-edge-line right-0" />
-          </aside>
+          </div>
 
-          {/* Main: stage, then its colours, presets and motion */}
-          <div className="contents lg:block lg:min-w-0 lg:px-8 lg:pb-20 lg:pt-6 xl:px-10">
-            <div className="contents lg:mx-auto lg:block lg:max-w-[1040px]">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <Link
-                    href="/animations/"
-                    prefetch={false}
-                    onClick={(e) => {
-                      if (!isPlainClick(e)) return;
-                      e.preventDefault();
-                      backToGallery();
-                    }}
-                    className="-ml-1.5 mb-3 inline-flex h-8 items-center gap-1 rounded-lg pl-1 pr-2.5 text-[12.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.97] xl:hidden"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                    All animations
-                  </Link>
-                  <div className="mb-2 flex items-center gap-2">
-                    <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
-                      {anim.category}
-                    </span>
-                    {isNew(anim) && (
-                      <span className="rounded-[6px] bg-[#3a2a6e]/90 px-1.5 py-[2px] text-[10px] font-semibold uppercase tracking-[0.12em] text-[#cbbaff]">
-                        New
+          {/*
+            One animation's editor: the stage with its colours, presets and motion under it, beside the sidebar on
+            wide screens. Narrow screens: one column, with the stage stuck to the top.
+            The main column is `contents` there, so the stage stays stuck all the way down to the motion controls.
+          */}
+          <div
+            hidden={!inStudio}
+            className="px-4 pb-20 pt-2 sm:px-8 sm:pt-6 lg:grid lg:min-h-[calc(100svh-76px)] [&[hidden]]:hidden lg:grid-cols-[minmax(0,1fr)] lg:p-0"
+          >
+            {/* Main: stage, then its colours, presets and motion */}
+            <div className="contents lg:block lg:min-w-0 lg:px-8 lg:pb-20 lg:pt-6 xl:px-10">
+              <div className="contents lg:mx-auto lg:block lg:max-w-[1040px]">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <Link
+                      href="/animations/"
+                      prefetch={false}
+                      onClick={(e) => {
+                        if (!isPlainClick(e)) return;
+                        e.preventDefault();
+                        backToGallery();
+                      }}
+                      className="-ml-1.5 mb-3 inline-flex h-8 items-center gap-1 rounded-lg pl-1 pr-2.5 text-[12.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.97] xl:hidden"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      All animations
+                    </Link>
+                    <div className="mb-2 flex items-center gap-2">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
+                        {anim.category}
                       </span>
-                    )}
-                  </div>
-                  <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[40px]">
-                    {anim.name}
-                  </h1>
-                </div>
-                <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right lg:max-w-[17rem] xl:max-w-xs">
-                  {anim.description}
-                </p>
-              </div>
-
-              {/* Stage + actions. Narrow screens: sticks to the top so the preview stays in view while tuning. */}
-              <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#120F16]/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mt-7 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-                <div
-                  ref={stageRef}
-                  data-edge="box"
-                  className="group/stage relative h-[min(68vw,44svh)] overflow-hidden rounded-[20px] border border-[#a78bfa]/[0.12] bg-[#0B0B0F] shadow-[0_30px_110px_rgba(0,0,0,0.85)] sm:h-[min(56vw,46svh)] lg:aspect-[16/10] lg:h-auto lg:max-h-[max(300px,calc(100svh-440px))] lg:w-full [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
-                >
-                  <KinetixShader frag={anim.frag} values={stageValues} className="absolute inset-0" />
-
-                  {/* Top right: heart + fullscreen */}
-                  <div className="absolute right-2.5 top-2.5 z-[2] flex items-center gap-1.5 sm:right-3.5 sm:top-3.5">
-                    <HeartButton active={isFavorite} onClick={toggleFavorite} />
-                    {canFullscreen && (
-                      <button
-                        type="button"
-                        onClick={fullscreen}
-                        aria-label="Full screen"
-                        className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black/55 hover:text-white active:scale-95 sm:flex"
-                      >
-                        <Maximize2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Bottom: previous / name / next */}
-                  <div className="absolute inset-x-0 bottom-2.5 z-[2] flex justify-center sm:bottom-3.5">
-                    <div className="flex items-center gap-0.5 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur-md">
-                      <button
-                        type="button"
-                        onClick={() => step(-1)}
-                        aria-label="Previous animation"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <motion.span
-                        key={anim.id}
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.18 }}
-                        className="flex min-w-[11rem] items-baseline justify-center gap-2 px-1 text-[12.5px] font-medium text-white"
-                      >
-                        {anim.name}
-                        <span className="font-mono text-[10.5px] font-normal text-zinc-400">
-                          {ANIMATIONS.indexOf(anim) + 1}/{ANIMATIONS.length}
+                      {isNew(anim) && (
+                        <span className="rounded-[6px] bg-[#3a2a6e]/90 px-1.5 py-[2px] text-[10px] font-semibold uppercase tracking-[0.12em] text-[#cbbaff]">
+                          New
                         </span>
-                      </motion.span>
-                      <button
-                        type="button"
-                        onClick={() => step(1)}
-                        aria-label="Next animation"
-                        className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
-                      >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
+                      )}
+                    </div>
+                    <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[40px]">
+                      {anim.name}
+                    </h1>
+                  </div>
+                  <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right lg:max-w-[17rem] xl:max-w-xs">
+                    {anim.description}
+                  </p>
+                </div>
+
+                {/* Stage + actions. Narrow screens: sticks to the top so the preview stays in view while tuning. */}
+                <div className="sticky top-0 z-20 -mx-4 mt-6 bg-[#120F16]/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:mt-7 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+                  <div
+                    ref={stageRef}
+                    data-edge="box"
+                    className="group/stage relative h-[min(68vw,44svh)] overflow-hidden rounded-[20px] border border-[#a78bfa]/[0.12] bg-[#0B0B0F] shadow-[0_30px_110px_rgba(0,0,0,0.85)] sm:h-[min(56vw,46svh)] lg:aspect-[16/10] lg:h-auto lg:max-h-[max(300px,calc(100svh-440px))] lg:w-full [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
+                  >
+                    <KinetixShader frag={anim.frag} values={stageValues} className="absolute inset-0" />
+
+                    {/* Top right: heart + fullscreen */}
+                    <div className="absolute right-2.5 top-2.5 z-[2] flex items-center gap-1.5 sm:right-3.5 sm:top-3.5">
+                      <HeartButton active={isFavorite} onClick={toggleFavorite} />
+                      {canFullscreen && (
+                        <button
+                          type="button"
+                          onClick={fullscreen}
+                          aria-label="Full screen"
+                          className="hidden h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black/55 hover:text-white active:scale-95 sm:flex"
+                        >
+                          <Maximize2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Bottom: previous / name / next */}
+                    <div className="absolute inset-x-0 bottom-2.5 z-[2] flex justify-center sm:bottom-3.5">
+                      <div className="flex items-center gap-0.5 rounded-full border border-white/15 bg-black/40 p-1 backdrop-blur-md">
+                        <button
+                          type="button"
+                          onClick={() => step(-1)}
+                          aria-label="Previous animation"
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                        </button>
+                        <motion.span
+                          key={anim.id}
+                          initial={{ opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.18 }}
+                          className="flex min-w-[11rem] items-baseline justify-center gap-2 px-1 text-[12.5px] font-medium text-white"
+                        >
+                          {anim.name}
+                          <span className="font-mono text-[10.5px] font-normal text-zinc-400">
+                            {ANIMATIONS.indexOf(anim) + 1}/{ANIMATIONS.length}
+                          </span>
+                        </motion.span>
+                        <button
+                          type="button"
+                          onClick={() => step(1)}
+                          aria-label="Next animation"
+                          className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-300 transition-colors hover:bg-white/10 hover:text-white active:scale-95"
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Actions */}
-                <div className="mt-2.5 grid grid-cols-[1.35fr_1fr_1fr_auto] gap-2 lg:mt-3">
-                  <button
-                    type="button"
-                    onClick={() => copy("code")}
-                    className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-[filter,transform] hover:brightness-110 active:scale-[0.98]"
-                    style={{ backgroundColor: accent, color: textOn(accent) }}
-                  >
-                    {copied === "code" ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
-                    <span className="truncate">
-                      {copied === "code" ? "Copied" : <>Copy<span className="hidden sm:inline"> component</span></>}
-                    </span>
-                  </button>
-                  <ActionButton
-                    onClick={() => copy("ai")}
-                    done={copied === "ai"}
-                    icon={<Sparkles className="h-4 w-4 shrink-0" />}
-                    label="Copy for AI"
-                    short="AI"
-                  />
-                  <ActionButton
-                    onClick={() => copy("link")}
-                    done={copied === "link"}
-                    icon={<Link2 className="h-4 w-4 shrink-0" />}
-                    label="Copy link"
-                    short="Link"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => (codeOpen ? setCodeOpen(false) : openCode())}
-                    aria-expanded={codeOpen}
-                    aria-label={codeOpen ? "Hide code" : "View code"}
-                    className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] transition-colors active:scale-[0.98] ${
-                      codeOpen
-                        ? "border-white/20 bg-white/[0.1] text-white"
-                        : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/20 hover:text-white"
-                    }`}
-                  >
-                    <Code2 className="h-4 w-4 shrink-0" />
-                    <span className="hidden sm:inline">{codeOpen ? "Hide code" : "View code"}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Colours: every colour the animation draws with. Clicking one opens a picker for it; clicking it again closes it. */}
-              <section
-                aria-label={`${anim.name} colours`}
-                data-edge="box"
-                onKeyDown={(e) => {
-                  if (e.key !== "Escape" || openSlot === null || (e.target as HTMLElement).tagName === "INPUT") return;
-                  setEditing(null);
-                  document.getElementById(`colour-part-${openSlot}`)?.focus();
-                }}
-                className={`relative mt-1 rounded-[18px] border ${EDGE} ${SURFACE} p-3 sm:p-4 lg:mt-5`}
-              >
-                <div className="flex items-center justify-between pb-3 pl-0.5">
-                  <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
-                    <Palette className="h-3.5 w-3.5" />
-                    <span>
-                      Colours <span className="text-zinc-600">·</span>{" "}
-                      <span className="text-zinc-200">{THEME_MAP[cfg.theme].name}</span>
-                      {themeIsCustom && <span className="text-zinc-500"> (edited)</span>}
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => applyTheme(cfg.theme)}
-                    disabled={!themeIsCustom}
-                    title="Back to the preset's colours"
-                    className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset
-                  </button>
-                </div>
-
-                <div
-                  aria-label="Colour to change"
-                  className="grid gap-1.5"
-                  style={{ gridTemplateColumns: `repeat(${anim.colorLabels.length}, minmax(0, 1fr))` }}
-                >
-                  {anim.colorLabels.map((label, i) => {
-                    const on = i === openSlot;
-                    return (
-                      <button
-                        key={label}
-                        id={`colour-part-${i}`}
-                        type="button"
-                        onClick={() => setEditing(on ? null : { id: activeId, slot: i })}
-                        aria-expanded={on}
-                        aria-controls="colour-editor"
-                        title={`${on ? "Close" : "Change"} ${label} ${swatches[i]}`}
-                        className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-0.5 pb-2 pt-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
-                          on
-                            ? "border-white/25 bg-white/[0.08]"
-                            : "border-white/[0.06] bg-black/30 hover:border-white/15 hover:bg-white/[0.03]"
-                        }`}
-                      >
-                        <span
-                          className="h-7 w-[calc(100%-4px)] rounded-lg ring-1 ring-inset ring-white/15 sm:w-full"
-                          style={{ backgroundColor: swatches[i] }}
-                        />
-                        <span
-                          className={`max-w-full truncate font-mono text-[9px] uppercase sm:text-[9.5px] sm:tracking-wide ${
-                            on ? "text-white" : "text-zinc-400"
-                          }`}
-                        >
-                          {label}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Clipped while it opens and closes; the negative margin leaves room for thumbs and focus rings at the edges. */}
-                <AnimatePresence initial={false}>
-                  {openSlot !== null && (
-                    <motion.div
-                      id="colour-editor"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                      className="-mx-3 -mb-3 overflow-hidden px-3 pb-3 sm:-mx-4 sm:-mb-4 sm:px-4 sm:pb-4"
+                  {/* Actions */}
+                  <div className="mt-2.5 grid grid-cols-[1.35fr_1fr_1fr_auto] gap-2 lg:mt-3">
+                    <button
+                      type="button"
+                      onClick={() => copy("code")}
+                      className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-[filter,transform] hover:brightness-110 active:scale-[0.98]"
+                      style={{ backgroundColor: accent, color: textOn(accent) }}
                     >
-                      <ColorPicker
-                        wide
-                        className="mt-4"
-                        label={anim.colorLabels[openSlot]}
-                        value={swatches[openSlot]}
-                        onChange={(hex) => setSwatch(openSlot, hex)}
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </section>
-
-              {/* Presets and motion: side by side once there is room, stacked on phones */}
-              <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:mt-5 lg:gap-5">
-                {/* Presets */}
-                <section
-                  aria-label="Presets"
-                  data-edge="box"
-                  className={`relative rounded-[18px] border ${EDGE} ${SURFACE}`}
-                >
-                  <div className="flex h-11 items-center gap-2 px-3.5 text-[12px] font-medium text-zinc-400">
-                    <SwatchBook className="h-3.5 w-3.5" />
-                    Presets
+                      {copied === "code" ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
+                      <span className="truncate">
+                        {copied === "code" ? "Copied" : <>Copy<span className="hidden sm:inline"> component</span></>}
+                      </span>
+                    </button>
+                    <ActionButton
+                      onClick={() => copy("ai")}
+                      done={copied === "ai"}
+                      icon={<Sparkles className="h-4 w-4 shrink-0" />}
+                      label="Copy for AI"
+                      short="AI"
+                    />
+                    <ActionButton
+                      onClick={() => copy("link")}
+                      done={copied === "link"}
+                      icon={<Link2 className="h-4 w-4 shrink-0" />}
+                      label="Copy link"
+                      short="Link"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => (codeOpen ? setCodeOpen(false) : openCode())}
+                      aria-expanded={codeOpen}
+                      aria-label={codeOpen ? "Hide code" : "View code"}
+                      className={`flex h-11 min-w-11 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] transition-colors active:scale-[0.98] ${
+                        codeOpen
+                          ? "border-white/20 bg-white/[0.1] text-white"
+                          : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/20 hover:text-white"
+                      }`}
+                    >
+                      <Code2 className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">{codeOpen ? "Hide code" : "View code"}</span>
+                    </button>
                   </div>
+                </div>
 
-                  <div className="space-y-1 px-2 pb-2">
-                    {WAVE_THEMES.map((theme) => {
-                      const active = cfg.theme === theme.id;
-                      const rowColors = active ? cfg.colors : presetColors(anim, theme.id).colors;
-                      return (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          onClick={() => applyTheme(theme.id)}
-                          aria-pressed={active}
-                          className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors active:scale-[0.99] ${
-                            active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-                          }`}
-                        >
-                          {active && (
-                            <motion.span
-                              layoutId="animations-active-preset"
-                              transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                              className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.07]"
-                            />
-                          )}
-                          <span className="relative z-10 flex items-center gap-3">
-                            <span className="flex items-center -space-x-1">
-                              {rowColors.map((hex, i) => (
-                                <span
-                                  key={i}
-                                  className="h-3.5 w-3.5 rounded-full ring-1 ring-black/60"
-                                  style={{ backgroundColor: hex }}
-                                />
-                              ))}
-                            </span>
-                            <span className="text-[13px] font-medium">{theme.name}</span>
-                          </span>
-                          <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
-                            {active && themeIsCustom ? "edited" : rowColors[1]}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                {/* Motion */}
+                {/* Colours: every colour the animation draws with. Clicking one opens a picker for it; clicking it again closes it. */}
                 <section
-                  aria-label={`${anim.name} controls`}
+                  aria-label={`${anim.name} colours`}
                   data-edge="box"
-                  className={`relative rounded-[18px] border ${EDGE} ${SURFACE} p-2`}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Escape" || openSlot === null || (e.target as HTMLElement).tagName === "INPUT") return;
+                    setEditing(null);
+                    document.getElementById(`colour-part-${openSlot}`)?.focus();
+                  }}
+                  className={`relative mt-1 rounded-[18px] border ${EDGE} ${SURFACE} p-3 sm:p-4 lg:mt-5`}
                 >
-                  <div className="flex items-center justify-between px-1.5 pb-2 pt-1">
+                  <div className="flex items-center justify-between pb-3 pl-0.5">
                     <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      <Palette className="h-3.5 w-3.5" />
                       <span>
-                        Tune <span className="text-zinc-200">{anim.name}</span>
+                        Colours <span className="text-zinc-600">·</span>{" "}
+                        <span className="text-zinc-200">{THEME_MAP[cfg.theme].name}</span>
+                        {themeIsCustom && <span className="text-zinc-500"> (edited)</span>}
                       </span>
                     </span>
                     <button
                       type="button"
-                      onClick={resetMotion}
-                      disabled={motionIsDefault}
+                      onClick={() => applyTheme(cfg.theme)}
+                      disabled={!themeIsCustom}
+                      title="Back to the preset's colours"
                       className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
                     >
                       <RotateCcw className="h-3 w-3" />
@@ -759,118 +626,270 @@ export function AnimationStudio() {
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {anim.params.map((p) => (
-                      <SliderCell
-                        key={p.key}
-                        label={p.label}
-                        value={cfg.params[p.key] ?? p.default}
-                        min={p.min}
-                        max={p.max}
-                        step={p.step}
-                        defaultValue={p.default}
-                        onChange={(v) => setParam(p.key, v)}
-                      />
-                    ))}
-
-                    <SliderCell
-                      label={COMMON_PARAMS.mouse.label}
-                      min={COMMON_PARAMS.mouse.min}
-                      max={COMMON_PARAMS.mouse.max}
-                      step={COMMON_PARAMS.mouse.step}
-                      value={cfg.mouse}
-                      defaultValue={COMMON_PARAMS.mouse.default}
-                      onChange={(v) => update({ mouse: v })}
-                    />
-                    <SliderCell
-                      label={COMMON_PARAMS.grain.label}
-                      min={COMMON_PARAMS.grain.min}
-                      max={COMMON_PARAMS.grain.max}
-                      step={COMMON_PARAMS.grain.step}
-                      value={cfg.grain}
-                      defaultValue={COMMON_PARAMS.grain.default}
-                      onChange={(v) => update({ grain: v })}
-                    />
-                    <ToggleCell label="Auto cursor" checked={cfg.autopilot} onChange={(v) => update({ autopilot: v })} />
-                    <ToggleCell label="Pause" checked={cfg.paused} onChange={(v) => update({ paused: v })} />
+                  <div
+                    aria-label="Colour to change"
+                    className="grid gap-1.5"
+                    style={{ gridTemplateColumns: `repeat(${anim.colorLabels.length}, minmax(0, 1fr))` }}
+                  >
+                    {anim.colorLabels.map((label, i) => {
+                      const on = i === openSlot;
+                      return (
+                        <button
+                          key={label}
+                          id={`colour-part-${i}`}
+                          type="button"
+                          onClick={() => setEditing(on ? null : { id: activeId, slot: i })}
+                          aria-expanded={on}
+                          aria-controls="colour-editor"
+                          title={`${on ? "Close" : "Change"} ${label} ${swatches[i]}`}
+                          className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-0.5 pb-2 pt-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
+                            on
+                              ? "border-white/25 bg-white/[0.08]"
+                              : "border-white/[0.06] bg-black/30 hover:border-white/15 hover:bg-white/[0.03]"
+                          }`}
+                        >
+                          <span
+                            className="h-7 w-[calc(100%-4px)] rounded-lg ring-1 ring-inset ring-white/15 sm:w-full"
+                            style={{ backgroundColor: swatches[i] }}
+                          />
+                          <span
+                            className={`max-w-full truncate font-mono text-[9px] uppercase sm:text-[9.5px] sm:tracking-wide ${
+                              on ? "text-white" : "text-zinc-400"
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-zinc-500">
-                    Drag a bar to change it, double-click to reset. Auto cursor keeps the animation drifting when your
-                    pointer is away, here and in the copied component.
-                  </p>
+                  {/* Clipped while it opens and closes; the negative margin leaves room for thumbs and focus rings at the edges. */}
+                  <AnimatePresence initial={false}>
+                    {openSlot !== null && (
+                      <motion.div
+                        id="colour-editor"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                        className="-mx-3 -mb-3 overflow-hidden px-3 pb-3 sm:-mx-4 sm:-mb-4 sm:px-4 sm:pb-4"
+                      >
+                        <ColorPicker
+                          wide
+                          className="mt-4"
+                          label={anim.colorLabels[openSlot]}
+                          value={swatches[openSlot]}
+                          onChange={(hex) => setSwatch(openSlot, hex)}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </section>
-              </div>
 
-              {/* Code */}
-              <div ref={codeRef} className="scroll-mt-4">
-                <AnimatePresence initial={false}>
-                  {codeOpen && (
-                    <motion.section
-                      aria-label="Code"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <div className={`mt-5 overflow-hidden rounded-[18px] border ${EDGE} bg-[#0f0d12]`}>
-                        <div className={`flex items-center justify-between gap-2 border-b ${EDGE} px-2.5 py-1.5`}>
-                          <div role="tablist" aria-label="Code files" className="flex items-center gap-1">
-                            {(
-                              [
-                                ["component", fileName],
-                                ["usage", "Hero.tsx"],
-                              ] as const
-                            ).map(([id, label]) => (
-                              <button
-                                key={id}
-                                type="button"
-                                role="tab"
-                                aria-selected={codeTab === id}
-                                onClick={() => setCodeTab(id)}
-                                className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 font-mono text-[11px] transition-colors active:scale-[0.97] ${
-                                  codeTab === id
-                                    ? "bg-white/[0.1] text-white"
-                                    : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
-                                }`}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
+                {/* Presets and motion: side by side once there is room, stacked on phones */}
+                <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:mt-5 lg:gap-5">
+                  {/* Presets */}
+                  <section
+                    aria-label="Presets"
+                    data-edge="box"
+                    className={`relative rounded-[18px] border ${EDGE} ${SURFACE}`}
+                  >
+                    <div className="flex h-11 items-center gap-2 px-3.5 text-[12px] font-medium text-zinc-400">
+                      <SwatchBook className="h-3.5 w-3.5" />
+                      Presets
+                    </div>
+
+                    <div className="space-y-1 px-2 pb-2">
+                      {WAVE_THEMES.map((theme) => {
+                        const active = cfg.theme === theme.id;
+                        const rowColors = active ? cfg.colors : presetColors(anim, theme.id).colors;
+                        return (
                           <button
+                            key={theme.id}
                             type="button"
-                            onClick={() => copy("tab")}
-                            className="flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 font-mono text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-[0.97]"
+                            onClick={() => applyTheme(theme.id)}
+                            aria-pressed={active}
+                            className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors active:scale-[0.99] ${
+                              active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                            }`}
                           >
-                            {copied === "tab" ? (
-                              <Check className="h-3.5 w-3.5 text-emerald-400" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
+                            {active && (
+                              <motion.span
+                                layoutId="animations-active-preset"
+                                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                                className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.07]"
+                              />
                             )}
-                            {copied === "tab" ? "Copied" : "Copy"}
+                            <span className="relative z-10 flex items-center gap-3">
+                              <span className="flex items-center -space-x-1">
+                                {rowColors.map((hex, i) => (
+                                  <span
+                                    key={i}
+                                    className="h-3.5 w-3.5 rounded-full ring-1 ring-black/60"
+                                    style={{ backgroundColor: hex }}
+                                  />
+                                ))}
+                              </span>
+                              <span className="text-[13px] font-medium">{theme.name}</span>
+                            </span>
+                            <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
+                              {active && themeIsCustom ? "edited" : rowColors[1]}
+                            </span>
                           </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Motion */}
+                  <section
+                    aria-label={`${anim.name} controls`}
+                    data-edge="box"
+                    className={`relative rounded-[18px] border ${EDGE} ${SURFACE} p-2`}
+                  >
+                    <div className="flex items-center justify-between px-1.5 pb-2 pt-1">
+                      <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        <span>
+                          Tune <span className="text-zinc-200">{anim.name}</span>
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={resetMotion}
+                        disabled={motionIsDefault}
+                        className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {anim.params.map((p) => (
+                        <SliderCell
+                          key={p.key}
+                          label={p.label}
+                          value={cfg.params[p.key] ?? p.default}
+                          min={p.min}
+                          max={p.max}
+                          step={p.step}
+                          defaultValue={p.default}
+                          onChange={(v) => setParam(p.key, v)}
+                        />
+                      ))}
+
+                      <SliderCell
+                        label={COMMON_PARAMS.mouse.label}
+                        min={COMMON_PARAMS.mouse.min}
+                        max={COMMON_PARAMS.mouse.max}
+                        step={COMMON_PARAMS.mouse.step}
+                        value={cfg.mouse}
+                        defaultValue={COMMON_PARAMS.mouse.default}
+                        onChange={(v) => update({ mouse: v })}
+                      />
+                      <SliderCell
+                        label={COMMON_PARAMS.grain.label}
+                        min={COMMON_PARAMS.grain.min}
+                        max={COMMON_PARAMS.grain.max}
+                        step={COMMON_PARAMS.grain.step}
+                        value={cfg.grain}
+                        defaultValue={COMMON_PARAMS.grain.default}
+                        onChange={(v) => update({ grain: v })}
+                      />
+                      <ToggleCell label="Auto cursor" checked={cfg.autopilot} onChange={(v) => update({ autopilot: v })} />
+                      <ToggleCell label="Pause" checked={cfg.paused} onChange={(v) => update({ paused: v })} />
+                    </div>
+
+                    <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-zinc-500">
+                      Drag a bar to change it, double-click to reset. Auto cursor keeps the animation drifting when your
+                      pointer is away, here and in the copied component.
+                    </p>
+                  </section>
+                </div>
+
+                {/* Code */}
+                <div ref={codeRef} className="scroll-mt-4">
+                  <AnimatePresence initial={false}>
+                    {codeOpen && (
+                      <motion.section
+                        aria-label="Code"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className={`mt-5 overflow-hidden rounded-[18px] border ${EDGE} bg-[#0f0d12]`}>
+                          <div className={`flex items-center justify-between gap-2 border-b ${EDGE} px-2.5 py-1.5`}>
+                            <div role="tablist" aria-label="Code files" className="flex items-center gap-1">
+                              {(
+                                [
+                                  ["component", fileName],
+                                  ["usage", "Hero.tsx"],
+                                ] as const
+                              ).map(([id, label]) => (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={codeTab === id}
+                                  onClick={() => setCodeTab(id)}
+                                  className={`min-h-[36px] whitespace-nowrap rounded-lg px-2.5 font-mono text-[11px] transition-colors active:scale-[0.97] ${
+                                    codeTab === id
+                                      ? "bg-white/[0.1] text-white"
+                                      : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100"
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => copy("tab")}
+                              className="flex min-h-[36px] items-center gap-1.5 rounded-lg px-2.5 font-mono text-[11px] text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-[0.97]"
+                            >
+                              {copied === "tab" ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                              {copied === "tab" ? "Copied" : "Copy"}
+                            </button>
+                          </div>
+                          <pre
+                            data-code-tab={codeTab}
+                            className="max-h-[480px] overflow-auto px-4 py-4 font-mono text-[11.5px] leading-[1.7] text-zinc-300 sm:px-5 sm:text-[12px]"
+                          >
+                            {code}
+                          </pre>
+                          <div className={`border-t ${EDGE} px-4 py-2.5 font-mono text-[10.5px] text-zinc-500`}>
+                            Needs only React · WebGL1 &amp; WebGL2 · works in Next.js and Vite
+                          </div>
                         </div>
-                        <pre
-                          data-code-tab={codeTab}
-                          className="max-h-[480px] overflow-auto px-4 py-4 font-mono text-[11.5px] leading-[1.7] text-zinc-300 sm:px-5 sm:text-[12px]"
-                        >
-                          {code}
-                        </pre>
-                        <div className={`border-t ${EDGE} px-4 py-2.5 font-mono text-[10.5px] text-zinc-500`}>
-                          Needs only React · WebGL1 &amp; WebGL2 · works in Next.js and Vite
-                        </div>
-                      </div>
-                    </motion.section>
-                  )}
-                </AnimatePresence>
+                      </motion.section>
+                    )}
+                  </AnimatePresence>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </main>
     </div>
+  );
+}
+
+/** The sidebar's "you are here" pill. It slides between "All animations" and the open animation. */
+function SidebarHighlight() {
+  return (
+    <motion.span
+      layoutId="animations-sidebar-active"
+      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+      className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.06]"
+    />
   );
 }
 
