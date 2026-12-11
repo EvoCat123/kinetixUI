@@ -10,7 +10,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { GradientWaves } from "@/components/GradientWaves";
-import { SiteHeader } from "@/components/SiteHeader";
+import { PAGE_EDGES, SiteHeader } from "@/components/SiteHeader";
 import { buildComponentSource, buildUsageSnippet, type WaveConfig } from "@/lib/exportCode";
 import { copyText } from "@/lib/copyText";
 import { writeHomeAccent } from "@/lib/homeAccent";
@@ -147,13 +147,13 @@ export default function HomePage() {
         }}
       />
 
-      <SiteHeader current="home" accent={colors[1]} onTune={focusTuner} />
+      <SiteHeader current="home" accent={colors[1]} onTune={focusTuner} full />
 
       {/* Main Editorial Hero */}
-      <main className="relative z-10 pb-16 pt-6 sm:pt-10">
-        <div className="mx-auto flex max-w-[1220px] flex-col justify-between gap-6 px-5 sm:px-8 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
+      <main className="relative z-10 pb-16 pt-2 sm:pt-4">
+        <div className={`${PAGE_EDGES} flex flex-col justify-between gap-6 lg:flex-row lg:items-end`}>
+          <div className="max-w-3xl">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
               <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">Live</span>
               <span>5 Signature Shaders · Live Color Tuner</span>
               <ArrowRight className="h-3 w-3 text-zinc-500" />
@@ -164,7 +164,7 @@ export default function HomePage() {
               projects people remember.
             </h1>
 
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={focusTuner}
@@ -193,7 +193,7 @@ export default function HomePage() {
         </div>
 
         {/* Centerpiece Live WebGL Showcase Frame: runs edge to edge; the cards inside stay in line with the headline */}
-        <div className="relative mt-9 overflow-hidden border-y border-white/[0.09] bg-[#0B0B0F]">
+        <div className="relative mt-8 overflow-hidden border-y border-white/[0.09] bg-[#0B0B0F]">
           <GradientWaves
             bg={bg}
             colors={colors}
@@ -205,7 +205,7 @@ export default function HomePage() {
           />
 
           {/* Floating Frosted Glass Workspace Grid */}
-          <div className="relative z-10 mx-auto grid min-h-[540px] max-w-[1220px] grid-cols-1 items-start gap-5 p-5 sm:p-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center lg:gap-7 lg:px-8 lg:py-11">
+          <div className={`${PAGE_EDGES} relative z-10 grid min-h-[540px] grid-cols-1 items-start gap-5 py-5 sm:py-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center lg:gap-7 lg:py-11`}>
             {/* Left Floating Card: code with two tabs */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}

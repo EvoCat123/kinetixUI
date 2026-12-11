@@ -10,6 +10,9 @@ const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
 /** Grows the tap area of small header items to at least 44px without changing how they look. */
 const HIT = "relative after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']";
 
+/** The homepage's left and right edges, shared by its header, headline and the cards over the waves. */
+export const PAGE_EDGES = "mx-auto w-full max-w-[1800px] px-5 sm:px-8 lg:px-12";
+
 interface SiteHeaderProps {
   current: "home" | NavId;
   /** Colour for the logo glow and the main button. */
@@ -18,9 +21,11 @@ interface SiteHeaderProps {
   onTune?: () => void;
   /** Spread to the window's edges instead of the centred column, for pages with sidebars. */
   wide?: boolean;
+  /** Spread out to PAGE_EDGES, in line with the page under it (the homepage). */
+  full?: boolean;
 }
 
-export function SiteHeader({ current, accent, onTune, wide = false }: SiteHeaderProps) {
+export function SiteHeader({ current, accent, onTune, wide = false, full = false }: SiteHeaderProps) {
   const primaryClass =
     "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
   // The accent can be any colour someone picks, black included: keep the label readable on it.
@@ -29,7 +34,7 @@ export function SiteHeader({ current, accent, onTune, wide = false }: SiteHeader
   return (
     <header
       className={`relative z-20 mx-auto flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-5 sm:px-8 lg:flex-nowrap ${
-        wide ? "max-w-none lg:px-5" : "max-w-[1220px]"
+        full ? PAGE_EDGES : wide ? "max-w-none lg:px-5" : "max-w-[1220px]"
       }`}
     >
       <div className="flex min-w-0 shrink-0 items-center gap-5">
