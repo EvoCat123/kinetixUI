@@ -11,11 +11,6 @@ const nextConfig: NextConfig = {
   },
   basePath: isGitHubPages ? "/kinetixUI" : "",
   assetPrefix: isGitHubPages ? "/kinetixUI/" : undefined,
-  webpack(config) {
-    // `import src from "./File.tsx?raw"` gives the file's source text (used to build the copyable component).
-    config.module.rules.push({ resourceQuery: /raw/, type: "asset/source" });
-    return config;
-  },
 };
 
 export default nextConfig;

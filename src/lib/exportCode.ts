@@ -1,4 +1,4 @@
-import componentRaw from "@/components/GradientWaves.tsx?raw";
+import { gradientWavesSource as componentRaw } from "@/generated/gradientWavesSource";
 
 export interface WaveConfig {
   bg: string;
