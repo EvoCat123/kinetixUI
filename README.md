@@ -38,7 +38,26 @@ component that works the moment you paste it.
   - **Heart**: saved in this browser.
   - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour picker.
 - **Header**: Animations, then ScratchCard, XRayLens, PolaroidDevelop, BubbleChat, ShutterCard, TapeDeck,
-  HeatTouch, MagnetBoard (blank pages for now) and Wallpapers ("Coming soon").
+  HeatTouch, MagnetBoard and Wallpapers.
+- **Component pages**: each of those nine pages has two live, interactive React components. Each card has
+  **Copy component** (the whole `.tsx` file, React only), **Copy for AI**, and **Reset** where there's something
+  to start over.
+  - ScratchCard: **Gold Foil Ticket** (scratch gold foil off a prize ticket; confetti when it's cleared), **Holo
+    Coupon** (holographic sticker over a discount code you can click to copy)
+  - XRayLens: **Luggage Scan** (a suitcase on an airport belt, packed contents in scanner colours under the lens),
+    **Watch Movement** (a watch whose lens shows the blueprint of its gears, turning in time)
+  - PolaroidDevelop: **Instant Classic** (click the camera; the photo develops, faster if you shake it),
+    **Darkroom Tray** (a print rising out of white paper under a red safelight; click to rock the tray)
+  - BubbleChat: **Gooey Messenger** (typing dots melt into each message; type your own), **Comic Balloons**
+    (balloons pop onto a halftone panel, lettered in as they're said)
+  - ShutterCard: **Aperture Iris** (eight blades spiral open; click to take a shot), **Louvre Blinds** (slats
+    tilt open in a wave and lay stripes of sunlight over the card)
+  - TapeDeck: **Cassette Deck** and **Reel to Reel**, both playing a short built-in tune with real meters
+  - HeatTouch: **Thermal Camera** (ironbow heat with a live readout), **Liquid Crystal** (rainbow mood-ring
+    prints on a glossy black sheet)
+  - MagnetBoard: **Fridge Poetry** (word magnets to drag), **Iron Filings** (filings following two bar magnets)
+  - Wallpapers: **Dune Night** (a live phone lock screen, the clock behind the dune crest), **Tide Clock** (a
+    desktop sea that follows the time of day)
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
 ## Using the copied code
@@ -76,6 +95,12 @@ The Animations page works the same way. `src/lib/shaderRuntime.ts` holds the dra
 redraw while nothing on the canvas changes, and the GPU context handed back as soon as the canvas goes away).
 The part between its `kinetix:runtime` markers is pasted into each copied component by `src/lib/shaderExport.ts`,
 and a test type-checks every copied component as if it were pasted into a fresh React project.
+
+The component pages work the same way. Each component is one file in `src/components/kit/`, and every one shares
+`src/lib/kitRuntime.ts` (a canvas at device resolution, pointer tracking, frames only while on screen, and everything
+released on unmount). `src/lib/kitExport.ts` pastes the part between its `kinetix:kit` markers into the copied file
+in place of the runtime import, so a copied component needs only React; a test type-checks all of them that way.
+The list of pages and their cards is `src/lib/kit.ts`.
 
 ### Adding an animation
 
