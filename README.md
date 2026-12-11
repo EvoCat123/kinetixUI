@@ -37,7 +37,8 @@ component that works the moment you paste it.
   - **Copy link**: a URL that reopens your exact look.
   - **Heart**: saved in this browser.
   - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour picker.
-- **Section pages**: Slides & Video, Wallpapers and Palettes show "Coming soon" for now.
+- **Header**: Animations, then ScratchCard, XRayLens, PolaroidDevelop, BubbleChat, ShutterCard, TapeDeck,
+  HeatTouch, MagnetBoard (blank pages for now) and Wallpapers ("Coming soon").
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
 ## Using the copied code
