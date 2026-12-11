@@ -27,13 +27,13 @@ export function ComingSoonPage({ current, title, description }: ComingSoonPagePr
             Coming soon
           </span>
           <p className="max-w-sm text-[14px] leading-relaxed text-zinc-400">
-            Nothing here yet. In the meantime, the animations are ready to tune and copy.
+            Nothing here yet. In the meantime, Gradient Waves is ready to tune and copy.
           </p>
           <Link
-            href="/animations/"
+            href="/"
             className="group flex items-center gap-1.5 text-[13px] font-medium text-white transition-opacity active:opacity-70"
           >
-            Browse animations
+            Open the studio
             <ArrowRight className="h-3.5 w-3.5 text-zinc-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white" />
           </Link>
         </div>

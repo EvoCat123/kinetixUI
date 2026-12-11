@@ -14,7 +14,8 @@ component that works the moment you paste it.
   - `GradientWaves.tsx` is the whole component, with your tuned values baked in. It needs only React.
   - `Hero.tsx` shows how to place it on a page.
   - Copy works even where the browser blocks the clipboard API.
-- **Animations page** (`/animations/`): every animation as a card with a live preview.
+- **Section pages**: Animations, Slides & Video, Wallpapers and Palettes, linked from the header. They show
+  "Coming soon" for now; Gradient Waves lives on the homepage.
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
 ## Using the copied code

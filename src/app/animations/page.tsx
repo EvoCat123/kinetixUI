@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { ComingSoonPage } from "@/components/ComingSoonPage";
 import { GradientWaves } from "@/components/GradientWaves";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ANIMATIONS } from "@/lib/animations";
@@ -12,6 +13,16 @@ export const metadata: Metadata = {
 };
 
 export default function AnimationsPage() {
+  if (ANIMATIONS.length === 0) {
+    return (
+      <ComingSoonPage
+        current="animations"
+        title="Animations"
+        description="More animations to tune and copy into your site, alongside the Gradient Waves on the home page."
+      />
+    );
+  }
+
   return (
     <div className="relative min-h-screen bg-[#09090B] text-zinc-100">
       <SiteHeader current="animations" accent={THEME_MAP.halos.colors[1]} />
