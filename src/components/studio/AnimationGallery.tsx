@@ -13,17 +13,19 @@ export function isPlainClick(e: MouseEvent) {
 
 interface AnimationGalleryProps {
   animations: AnimationDef[];
+  /** The ids to show; the rest are hidden but kept, so their canvases aren't rebuilt when a search is cleared. */
+  visible?: Set<string>;
   /** Each animation's current look, so a card shows what was tuned. */
   configs: Record<string, ShaderConfig>;
   onOpen: (id: string) => void;
 }
 
 /** Every animation as a card with a preview that plays while hovered, three across on wide screens. */
-export function AnimationGallery({ animations, configs, onOpen }: AnimationGalleryProps) {
+export function AnimationGallery({ animations, visible, configs, onOpen }: AnimationGalleryProps) {
   return (
     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
       {animations.map((anim) => (
-        <li key={anim.id}>
+        <li key={anim.id} hidden={visible ? !visible.has(anim.id) : undefined}>
           <AnimationCard anim={anim} config={configs[anim.id]} onOpen={onOpen} />
         </li>
       ))}

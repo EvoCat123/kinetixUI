@@ -16,7 +16,6 @@ import {
   Maximize2,
   Palette,
   RotateCcw,
-  Search,
   SlidersHorizontal,
   Sparkles,
   SwatchBook,
@@ -27,6 +26,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { AnimationGallery, isPlainClick } from "@/components/studio/AnimationGallery";
 import { ColorPicker } from "@/components/studio/ColorPicker";
 import { SliderCell, ToggleCell } from "@/components/studio/ControlCells";
+import { SearchField } from "@/components/studio/SearchField";
 import { animationIdFromPath, animationsPath } from "@/lib/animationRoutes";
 import { searchAnimations } from "@/lib/animationSearch";
 import {
@@ -91,6 +91,7 @@ export function AnimationStudio() {
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const gallerySearchRef = useRef<HTMLInputElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const codeRef = useRef<HTMLDivElement | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -101,6 +102,7 @@ export function AnimationStudio() {
   // While an animation is open its stage always plays, pointer on it or not. Behind the gallery it holds still.
   const stageValues = useMemo(() => (inStudio ? values : stillValues(values)), [inStudio, values]);
   const results = useMemo(() => searchAnimations(ANIMATIONS, query), [query]);
+  const resultIds = useMemo(() => new Set(results.map((a) => a.id)), [results]);
 
   useEdgeGlow(rootRef);
   const isFavorite = favorites.includes(activeId);
@@ -136,14 +138,13 @@ export function AnimationStudio() {
     return onHomeAccentChange(setHomeAccent);
   }, []);
 
-  // "/" jumps to the sidebar's search box, unless someone is typing.
+  // "/" jumps to the search box on show (the gallery's, or the sidebar's in the editor), unless someone is typing.
   useEffect(() => {
-    if (!inStudio) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-      const input = searchRef.current;
+      const input = (inStudio ? searchRef : gallerySearchRef).current;
       if (!input || input.offsetParent === null) return;
       e.preventDefault();
       input.focus();
@@ -299,8 +300,44 @@ export function AnimationStudio() {
             </p>
           </div>
 
-          <div className="mt-6 lg:mt-8">
-            <AnimationGallery animations={ANIMATIONS} configs={configs} onOpen={open} />
+          <div className="mt-6 flex items-center gap-4 lg:mt-8">
+            <div className="w-full sm:max-w-[380px]">
+              <SearchField
+                inputRef={gallerySearchRef}
+                value={query}
+                onChange={setQuery}
+                onSubmit={() => {
+                  if (results[0]) open(results[0].id);
+                }}
+                placeholder={`Filter ${ANIMATIONS.length} animations…`}
+                size="md"
+              />
+            </div>
+            <p aria-live="polite" className="hidden shrink-0 font-mono text-[12px] text-zinc-500 sm:block">
+              {query.trim() ? `${results.length} of ${ANIMATIONS.length}` : ""}
+            </p>
+          </div>
+
+          <div className="mt-5">
+            <AnimationGallery animations={ANIMATIONS} visible={resultIds} configs={configs} onOpen={open} />
+            {results.length === 0 && (
+              <div className={`rounded-[22px] border border-dashed ${EDGE} px-6 py-16 text-center`}>
+                <p className="text-[15px] text-zinc-300">Nothing matches “{query.trim()}”.</p>
+                <p className="mt-1.5 text-[13px] text-zinc-500">
+                  Try a name, a mood or a category, like “nature” or “neon”.{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      gallerySearchRef.current?.focus();
+                    }}
+                    className="text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
+                  >
+                    Show all
+                  </button>
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -320,46 +357,15 @@ export function AnimationStudio() {
             className={`relative hidden border-t ${EDGE} ${SURFACE} xl:block`}
           >
             <div className="sticky top-0 flex max-h-svh flex-col overflow-y-auto px-4 pb-8 pt-4">
-              <label className="relative block">
-                <span className="sr-only">Search animations</span>
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-                <input
-                  ref={searchRef}
-                  type="text"
-                  inputMode="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") {
-                      if (query) setQuery("");
-                      else e.currentTarget.blur();
-                    } else if (e.key === "Enter" && results[0]) {
-                      if (results[0].id !== activeId) open(results[0].id);
-                    }
-                  }}
-                  placeholder="Search animations"
-                  spellCheck={false}
-                  autoComplete="off"
-                  className={`h-10 w-full rounded-xl border ${EDGE} bg-black/25 pl-9 pr-9 text-[13px] text-white outline-none transition-colors placeholder:text-zinc-500 hover:border-[#a78bfa]/[0.2] focus:border-[#a78bfa]/[0.38] focus:bg-black/40`}
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuery("");
-                      searchRef.current?.focus();
-                    }}
-                    aria-label="Clear search"
-                    className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.08] hover:text-white active:scale-95"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                ) : (
-                  <kbd className="pointer-events-none absolute right-2.5 top-1/2 flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded-[5px] border border-white/10 px-1 font-mono text-[10.5px] text-zinc-500">
-                    /
-                  </kbd>
-                )}
-              </label>
+              <SearchField
+                inputRef={searchRef}
+                value={query}
+                onChange={setQuery}
+                onSubmit={() => {
+                  if (results[0] && results[0].id !== activeId) open(results[0].id);
+                }}
+                placeholder="Search animations"
+              />
 
               <Link
                 href="/animations/"
