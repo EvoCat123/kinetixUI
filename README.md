@@ -1,6 +1,6 @@
 # kinetixUI
 
-Animated components for websites people remember. Tune sculpted WebGL gradient waves live in the browser, then copy a
+Custom animations for projects people remember. Tune sculpted WebGL gradient waves live in the browser, then copy a
 component that works the moment you paste it.
 
 **Live:** https://evocat123.github.io/kinetixUI/

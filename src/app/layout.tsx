@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "kinetixUI — Animated components for websites people remember",
+  title: "kinetixUI — Custom animations for projects people remember",
   description:
     "GPU-accelerated animated components, sculpted backgrounds, and live customizable color themes.",
 };

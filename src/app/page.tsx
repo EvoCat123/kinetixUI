@@ -156,9 +156,9 @@ export default function HomePage() {
             </div>
 
             <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.035em] text-white sm:text-[56px]">
-              Animated components for
+              Custom animations for
               <br />
-              websites people remember.
+              projects people remember.
             </h1>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
