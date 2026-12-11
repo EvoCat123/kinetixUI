@@ -13,25 +13,6 @@ import {
 } from "@/lib/color";
 import { copyText } from "@/lib/copyText";
 
-/** Quick picks under the picker. */
-const SWATCHES = [
-  "#9f5af0",
-  "#7c3aed",
-  "#6366f1",
-  "#4b86ef",
-  "#4fb3d0",
-  "#52b788",
-  "#95c83f",
-  "#e3b53c",
-  "#e87d35",
-  "#e05252",
-  "#dd5aa0",
-  "#e14f66",
-  "#ffffff",
-  "#9aa6b8",
-  "#000000",
-];
-
 const FORMATS: ColorFormat[] = ["hex", "rgb", "hsl"];
 const FORMAT_NAME: Record<ColorFormat, string> = { hex: "Hex", rgb: "RGB", hsl: "HSL" };
 const FORMAT_HINT: Record<ColorFormat, string> = {
@@ -91,7 +72,7 @@ interface ColorPickerProps {
 
 /**
  * A full colour picker: saturation and brightness square, hue bar, eyedropper (where the browser has one), a text
- * field that reads and writes Hex, RGB or HSL, and quick swatches. Every change is reported as "#rrggbb".
+ * field that reads and writes Hex, RGB or HSL. Every change is reported as "#rrggbb".
  */
 export function ColorPicker({ label, value, onChange, className = "", wide = false }: ColorPickerProps) {
   const valueHex = normalizeHex(value) ?? "#000000";
@@ -221,7 +202,7 @@ export function ColorPicker({ label, value, onChange, className = "", wide = fal
         aria-valuetext={`Saturation ${Math.round(hsv.s * 100)}%, brightness ${Math.round(hsv.v * 100)}%`}
         onKeyDown={onAreaKey}
         {...areaDrag}
-        className="relative h-[184px] min-h-full cursor-crosshair touch-none select-none rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#120f16]"
+        className={`relative ${wide ? "h-[132px]" : "h-[184px]"} min-h-full cursor-crosshair touch-none select-none rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[#120f16]`}
         style={{ backgroundColor: pureHue }}
       >
         <div
@@ -238,7 +219,7 @@ export function ColorPicker({ label, value, onChange, className = "", wide = fal
         />
       </div>
 
-      <div className={wide ? "min-w-0" : "mt-3.5"}>
+      <div className={wide ? "flex min-w-0 flex-col justify-center" : "mt-3.5"}>
         {/* Eyedropper + hue */}
         <div className="flex items-center gap-3">
           {canPick && (
@@ -307,29 +288,6 @@ export function ColorPicker({ label, value, onChange, className = "", wide = fal
             {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
           </button>
           <span className="col-start-2 mt-1.5 text-center text-[11px] text-zinc-500">{FORMAT_HINT[format]}</span>
-        </div>
-
-        {/* Quick swatches */}
-        <div className="mt-3 grid grid-cols-9 gap-1.5">
-          {SWATCHES.map((s) => {
-            const on = s === hex;
-            return (
-              <button
-                key={s}
-                type="button"
-                onClick={() => applyHex(s)}
-                aria-label={`Use ${s}`}
-                aria-pressed={on}
-                title={s}
-                className={`aspect-square rounded-[8px] transition-transform duration-150 ease-out active:scale-90 ${
-                  on
-                    ? "ring-2 ring-white ring-offset-2 ring-offset-[#120f16]"
-                    : "ring-1 ring-inset ring-white/[0.12] hover:scale-[1.08]"
-                }`}
-                style={{ backgroundColor: s }}
-              />
-            );
-          })}
         </div>
       </div>
     </div>
