@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -19,11 +20,27 @@ import { THEME_MAP, ThemeId, WAVE_THEMES } from "@/lib/themes";
 type CodeTab = "component" | "usage";
 type CopyTarget = "tab" | "howto";
 
+/**
+ * The cards floating over the waves: dark enough (80%) and blurred enough that code, helper text and preset labels
+ * stay readable when the brightest crests (Aurora, Halos, Sakura) pass behind them, with a crisp 1px edge. Each card
+ * sets its own shadow, with a faint inner highlight along the top.
+ */
+const GLASS =
+  "overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0C0A0F]/80 backdrop-blur-2xl";
+
+/** "Aurora, Ocean, …, and Sakura", from the theme list, so the copy never falls behind it. */
+const THEME_NAMES = `${WAVE_THEMES.slice(0, -1)
+  .map((t) => t.name)
+  .join(", ")}, and ${WAVE_THEMES[WAVE_THEMES.length - 1].name}`;
+
+/** Spelled out in the hero copy. */
+const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
 /** One line of the Hero.tsx preview: line number + indented code. */
 function CodeLine({ n, indent = 0, children }: { n: number; indent?: number; children?: ReactNode }) {
   return (
     <div className="flex gap-4">
-      <span className="w-5 shrink-0 select-none text-right text-zinc-600">{n}</span>
+      <span className="w-5 shrink-0 select-none text-right text-zinc-500">{n}</span>
       <span className="min-w-0 break-words" style={{ paddingLeft: `${indent}ch` }}>
         {children}
       </span>
@@ -153,11 +170,14 @@ export default function HomePage() {
       <main className="relative z-10 pb-16 pt-2 sm:pt-4">
         <div className={`${PAGE_EDGES} flex flex-col justify-between gap-6 lg:flex-row lg:items-end`}>
           <div className="max-w-3xl">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
+            <Link
+              href="/animations/"
+              className="group mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white active:scale-[0.98]"
+            >
               <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">Live</span>
-              <span>5 Signature Shaders · Live Color Tuner</span>
-              <ArrowRight className="h-3 w-3 text-zinc-500" />
-            </div>
+              <span>{WAVE_THEMES.length} themes · 12+ GPU animations</span>
+              <ArrowRight className="h-3 w-3 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
+            </Link>
 
             <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.035em] text-white sm:text-[56px]">
               Custom animations for <br className="hidden sm:block" />
@@ -185,24 +205,38 @@ export default function HomePage() {
           </div>
 
           <p className="max-w-xs text-[13.5px] leading-relaxed text-zinc-400 lg:pb-1">
-            Sculpted WebGL motion and live color presets across{" "}
-            <span className="text-zinc-200">Aurora, Ocean, Halos, Penitentes,</span> and{" "}
-            <span className="text-zinc-200">Obsidian</span>. Tune them yourself, then copy a component that
-            works the moment you paste it.
+            Sculpted WebGL waves in {COUNT_WORDS[WAVE_THEMES.length] ?? WAVE_THEMES.length} live color themes,{" "}
+            <span className="text-zinc-200">{THEME_NAMES}</span>, plus{" "}
+            <Link
+              href="/animations/"
+              className="text-zinc-200 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
+            >
+              12+ GPU animations
+            </Link>
+            . Tune them yourself, then copy a component that works the moment you paste it.
           </p>
         </div>
 
         {/* Centerpiece Live WebGL Showcase Frame: runs edge to edge; the cards inside stay in line with the headline */}
-        <div className="relative mt-8 overflow-hidden border-y border-white/[0.09] bg-[#0B0B0F]">
-          <GradientWaves
-            bg={bg}
-            colors={colors}
-            amplitude={amplitude}
-            swell={swell}
-            lightAngle={lightAngle}
-            speed={speed}
+        <div className="relative mt-8 overflow-hidden border-b border-white/[0.09]">
+          {/* The waves fade in from the page colour at the top, so there's no hard line under the headline. */}
+          <div
             className="absolute inset-0"
-          />
+            style={{
+              maskImage: "linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.55) 64px, black 160px)",
+              WebkitMaskImage: "linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.55) 64px, black 160px)",
+            }}
+          >
+            <GradientWaves
+              bg={bg}
+              colors={colors}
+              amplitude={amplitude}
+              swell={swell}
+              lightAngle={lightAngle}
+              speed={speed}
+              className="absolute inset-0"
+            />
+          </div>
 
           {/* Floating Frosted Glass Workspace Grid */}
           <div className={`${PAGE_EDGES} relative z-10 grid min-h-[540px] grid-cols-1 items-start gap-5 py-5 sm:py-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center lg:gap-7 lg:py-11`}>
@@ -211,7 +245,8 @@ export default function HomePage() {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
-              className="min-w-0 overflow-hidden rounded-2xl border border-white/[0.11] bg-[#120F12]/72 shadow-[0_24px_70px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+              className={`min-w-0 ${GLASS}`}
+              style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05), 0 24px 70px rgba(0,0,0,0.55)" }}
             >
               <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-2.5 py-1.5">
                 <div role="tablist" aria-label="Code files" className="flex items-center gap-1">
@@ -346,7 +381,8 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.06 }}
-                className="overflow-hidden rounded-2xl border border-white/[0.11] bg-[#121015]/78 shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl"
+                className={GLASS}
+                style={{ boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05), 0 20px 60px rgba(0,0,0,0.5)" }}
               >
                 <div className="border-b border-white/[0.07] px-4 py-2.5 text-center font-mono text-[11px] text-zinc-400">
                   How to use
@@ -400,7 +436,7 @@ export default function HomePage() {
                     <span className="min-w-0 flex-1">Give the box around it a height — it fills its parent</span>
                   </li>
                 </ol>
-                <div className="border-t border-white/[0.07] px-4 py-2.5 font-mono text-[10.5px] text-zinc-500">
+                <div className="border-t border-white/[0.08] px-4 py-2.5 font-mono text-[10.5px] text-zinc-400">
                   Needs only React · works in Next.js and Vite
                 </div>
               </motion.div>
@@ -411,11 +447,11 @@ export default function HomePage() {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: 0.12 }}
-                className="overflow-hidden rounded-2xl border border-white/[0.11] bg-[#141013]/82 backdrop-blur-xl transition-shadow duration-500"
+                className={`${GLASS} transition-shadow duration-500`}
                 style={{
                   boxShadow: glow
                     ? `0 0 0 2px ${colors[1]}, 0 0 48px ${colors[1]}66`
-                    : "0 24px 70px rgba(0,0,0,0.6)",
+                    : "inset 0 1px 0 rgba(255,255,255,0.05), 0 24px 70px rgba(0,0,0,0.6)",
                 }}
               >
                 <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-2.5">
@@ -446,7 +482,7 @@ export default function HomePage() {
                         type="button"
                         onClick={() => selectTheme(theme.id)}
                         className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                          isActive ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                          isActive ? "text-white" : "text-zinc-300 hover:bg-white/[0.05] hover:text-white"
                         }`}
                       >
                         {isActive && (
@@ -470,7 +506,7 @@ export default function HomePage() {
                           <span className="text-[13px] font-medium">{theme.name}</span>
                         </div>
 
-                        <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
+                        <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-400">
                           amp {(isActive ? amplitude : theme.amplitude).toFixed(1)} · swell{" "}
                           {Math.round(isActive ? swell : theme.swell)}
                         </span>

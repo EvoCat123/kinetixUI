@@ -15,3 +15,13 @@ export function searchAnimations<T extends Pick<AnimationDef, "name" | "category
     return words.every((w) => text.includes(w));
   });
 }
+
+/** Every category in the list, once each, in the order they first appear (the gallery's order). */
+export function animationCategories<T extends Pick<AnimationDef, "category">>(list: T[]): string[] {
+  return [...new Set(list.map((a) => a.category))];
+}
+
+/** The animations on one category's shelf, in their usual order. null keeps them all. */
+export function inCategory<T extends Pick<AnimationDef, "category">>(list: T[], category: string | null): T[] {
+  return category === null ? list : list.filter((a) => a.category === category);
+}

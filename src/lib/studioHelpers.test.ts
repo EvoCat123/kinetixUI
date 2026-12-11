@@ -1,10 +1,38 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { searchAnimations } from "@/lib/animationSearch";
+import { animationCategories, inCategory, searchAnimations } from "@/lib/animationSearch";
 import { ANIMATIONS, defaultConfig, toShaderValues } from "@/lib/animations";
 import { BOX_REACH, LINE_REACH, edgeStrength } from "@/lib/edgeGlow";
 import { DEFAULT_HOME_ACCENT, readHomeAccent, writeHomeAccent } from "@/lib/homeAccent";
 import { stillValues } from "@/lib/hoverPlay";
+
+describe("animation categories", () => {
+  it("lists each shelf once, in gallery order", () => {
+    expect(animationCategories(ANIMATIONS)).toEqual([
+      "Backgrounds",
+      "Nature",
+      "Space",
+      "Weather",
+      "Retro",
+      "Patterns",
+      "Fractals",
+    ]);
+  });
+
+  it("keeps every animation for no category, and only that shelf for one", () => {
+    expect(inCategory(ANIMATIONS, null)).toEqual(ANIMATIONS);
+    const nature = inCategory(ANIMATIONS, "Nature");
+    expect(nature.length).toBeGreaterThan(1);
+    expect(nature.every((a) => a.category === "Nature")).toBe(true);
+    expect(inCategory(ANIMATIONS, "Space").map((a) => a.id)).toEqual(["event-horizon"]);
+  });
+
+  it("works with a search: a category narrows the search's matches", () => {
+    const ids = searchAnimations(inCategory(ANIMATIONS, "Nature"), "glow").map((a) => a.id);
+    expect(ids.every((id) => ANIMATIONS.find((a) => a.id === id)?.category === "Nature")).toBe(true);
+    expect(searchAnimations(inCategory(ANIMATIONS, "Space"), "chrome")).toEqual([]);
+  });
+});
 
 describe("searchAnimations", () => {
   it("returns every animation for an empty or blank search", () => {

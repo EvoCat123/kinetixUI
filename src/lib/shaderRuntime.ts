@@ -255,6 +255,9 @@ function useKinetixShader(frag: string, values: KxValues) {
     window.addEventListener("pointercancel", onUp, { passive: true });
     document.addEventListener("pointerout", onOut, { passive: true });
 
+    // Whether the canvas shows a finished picture (faded in) at its current size. Resizing a canvas wipes it.
+    let filled = false;
+
     // Size: device pixels, capped, scaled down when frames run slow.
     let quality = 1;
     const resize = () => {
@@ -268,6 +271,7 @@ function useKinetixShader(frag: string, values: KxValues) {
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
+        filled = false;
       }
     };
     resize();
@@ -293,6 +297,7 @@ function useKinetixShader(frag: string, values: KxValues) {
     const onRestored = () => {
       program = kxCreateProgram(gl, frag);
       drawn.length = 0;
+      filled = false;
     };
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
@@ -315,7 +320,14 @@ function useKinetixShader(frag: string, values: KxValues) {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
       lastNow = now;
-      if (!onScreen || !program) return;
+      if (!program) return;
+      // Off screen nothing moves, but a canvas that isn't showing a finished picture draws one, skipping the fade-in.
+      // So a canvas that starts off screen, or is resized there, is never blank (or stuck mid-fade) when it scrolls
+      // into view.
+      if (!onScreen) {
+        if (filled) return;
+        fade = 1;
+      }
 
       const v = valuesRef.current;
       const ease = 1 - Math.exp(-dt * 6.5);
@@ -410,6 +422,7 @@ function useKinetixShader(frag: string, values: KxValues) {
         ...cur.params,
         ...trail,
       ];
+      filled = fade >= 1;
       if (sameAsDrawn(inputs)) return;
       drawn.splice(0, drawn.length, ...inputs);
 
