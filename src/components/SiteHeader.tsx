@@ -1,0 +1,84 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight, GitBranch, SlidersHorizontal, Sparkles } from "lucide-react";
+
+const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
+
+/** Grows the tap area of small header items to at least 44px without changing how they look. */
+const HIT = "relative after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']";
+
+interface SiteHeaderProps {
+  current: "home" | "animations";
+  /** Colour for the logo glow and the main button. */
+  accent: string;
+  /** Homepage only: scrolls to the tuner. */
+  onTune?: () => void;
+}
+
+export function SiteHeader({ current, accent, onTune }: SiteHeaderProps) {
+  const primaryClass =
+    "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-black transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
+
+  return (
+    <header className="relative z-20 mx-auto flex max-w-[1220px] items-center justify-between gap-3 px-5 py-5 sm:px-8">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-5">
+        <Link href="/" className={`flex items-center gap-2.5 ${HIT}`} aria-label="kinetixUI home">
+          <span
+            className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/[0.06] transition-colors duration-500"
+            style={{ boxShadow: `0 0 18px ${accent}44` }}
+          >
+            <Sparkles className="h-3.5 w-3.5" style={{ color: accent }} />
+          </span>
+          <span className="text-[15px] font-semibold tracking-tight text-white">kinetixUI</span>
+        </Link>
+
+        <span className="text-[13px] text-zinc-600" aria-hidden>
+          /
+        </span>
+
+        <Link
+          href="/animations/"
+          aria-current={current === "animations" ? "page" : undefined}
+          className={`text-[13px] transition-colors active:opacity-70 ${HIT} ${
+            current === "animations" ? "text-white" : "text-zinc-400 hover:text-white"
+          }`}
+        >
+          Animations
+        </Link>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <a
+          href={GITHUB_URL}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="kinetixUI on GitHub"
+          className="flex h-9 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 font-mono text-xs text-zinc-300 transition-colors hover:border-white/20 hover:text-white active:scale-[0.97] sm:px-3.5"
+        >
+          <GitBranch className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">GitHub</span>
+        </a>
+
+        {current === "home" ? (
+          <button
+            type="button"
+            onClick={onTune}
+            aria-label="Tune colors"
+            className={primaryClass}
+            style={{ backgroundColor: accent }}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden min-[400px]:inline">Tune Colors</span>
+          </button>
+        ) : (
+          <Link href="/" className={primaryClass} style={{ backgroundColor: accent }}>
+            <span className="hidden min-[400px]:inline">Open studio</span>
+            <span className="min-[400px]:hidden">Studio</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </div>
+    </header>
+  );
+}

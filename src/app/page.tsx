@@ -6,12 +6,11 @@ import {
   ArrowRight,
   Check,
   Copy,
-  GitBranch,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
 } from "lucide-react";
 import { GradientWaves } from "@/components/GradientWaves";
+import { SiteHeader } from "@/components/SiteHeader";
 import { buildComponentSource, buildUsageSnippet, type WaveConfig } from "@/lib/exportCode";
 import { copyText } from "@/lib/copyText";
 import { THEME_MAP, ThemeId, WAVE_THEMES } from "@/lib/themes";
@@ -144,52 +143,7 @@ export default function HomePage() {
         }}
       />
 
-      {/* Minimal Studio Navbar */}
-      <header className="relative z-20 mx-auto flex max-w-[1220px] items-center justify-between px-5 py-5 sm:px-8">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/[0.06] transition-colors duration-500"
-              style={{ boxShadow: `0 0 18px ${colors[1]}44` }}
-            >
-              <Sparkles className="h-3.5 w-3.5" style={{ color: colors[1] }} />
-            </span>
-            <span className="text-[15px] font-semibold tracking-tight text-white">kinetixUI</span>
-          </div>
-
-          <nav className="hidden items-center gap-5 text-[13px] text-zinc-400 sm:flex">
-            <span className="text-zinc-600">/</span>
-            <button type="button" onClick={focusTuner} className="transition-colors hover:text-white">
-              Studio
-            </button>
-            <span className="flex items-center gap-1.5 text-zinc-400">
-              Themes
-              <span className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">5</span>
-            </span>
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <a
-            href="https://github.com/EvoCat123/kinetixUI"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 font-mono text-xs text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
-          >
-            <GitBranch className="h-3.5 w-3.5" />
-            <span>GitHub</span>
-          </a>
-          <button
-            type="button"
-            onClick={focusTuner}
-            className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-black transition-all hover:brightness-110 active:scale-[0.97]"
-            style={{ backgroundColor: colors[1] }}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Tune Colors</span>
-          </button>
-        </div>
-      </header>
+      <SiteHeader current="home" accent={colors[1]} onTune={focusTuner} />
 
       {/* Main Editorial Hero */}
       <main className="relative z-10 mx-auto max-w-[1220px] px-5 pb-16 pt-6 sm:px-8 sm:pt-10">
