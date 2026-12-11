@@ -17,12 +17,12 @@ component that works the moment you paste it.
 - **Animations page** (`/animations/`): a gallery of cards, three across (**Liquid Chrome**, **Neon
   Topography** and **Hyperspeed Warp**), each with its own maths. Each animation holds still until the pointer is
   on it (phones and tablets, which can't hover, always play). Opening a card goes to that animation's editor
-  (`/animations/<id>/`): on wide screens a left sidebar to search and switch animations (press `/` to search), the
-  stage with previous/next arrows and, under it, a colour picker for every colour the animation draws with
-  (saturation/brightness square, hue bar, eyedropper where the browser has one, Hex/RGB/HSL field with copy, quick
-  swatches), and a right sidebar docked to the window's edge with the five presets and four motion controls, mouse
-  strength, grain, auto cursor and pause. Every change eases in; every shader follows the pointer and adds
-  anti-banding grain.
+  (`/animations/<id>/`): on wide screens a left sidebar to search and switch animations (press `/` to search), and
+  the stage with previous/next arrows. Under the stage: every colour the animation draws with (Base, Shadow, Body…);
+  clicking one opens a picker for it (saturation/brightness square, hue bar, eyedropper where the browser has one,
+  Hex/RGB/HSL field with copy), and clicking it again or pressing Escape closes it. Below that, the five presets and
+  the motion controls, mouse strength, grain, auto cursor and pause, side by side. Every change eases in; every
+  shader follows the pointer and adds anti-banding grain.
   - **Lit edges**: the sidebars and cards sit on a purple-tinted near-black (`#120f16`). Hovering near an edge puts a
     stripe of light on it that follows the mouse and stops where it stops, in the colour last chosen on the homepage.
   - **Copy component**: the whole `LiquidChrome.tsx` (etc.), your values baked in, React only.

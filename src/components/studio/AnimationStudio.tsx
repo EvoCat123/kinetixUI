@@ -79,7 +79,8 @@ export function AnimationStudio() {
   const [lastId, setLastId] = useState(routeId ?? ANIMATIONS[0].id);
   const activeId = routeId ?? lastId;
   const [configs, setConfigs] = useState(initialConfigs);
-  const [slot, setSlot] = useState(1);
+  // The part whose colour is being changed. The picker shows only while one is open, and closes on another animation.
+  const [editing, setEditing] = useState<{ id: string; slot: number } | null>(null);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [copied, setCopied] = useState<CopyTarget | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -107,7 +108,7 @@ export function AnimationStudio() {
   useEdgeGlow(rootRef);
   const isFavorite = favorites.includes(activeId);
   const accent = cfg.colors[1];
-  const colorSlot = Math.min(slot, anim.colorLabels.length - 1);
+  const openSlot = editing?.id === activeId && editing.slot < anim.colorLabels.length ? editing.slot : null;
 
   useEffect(() => {
     if (routeId) setLastId(routeId);
@@ -313,14 +314,14 @@ export function AnimationStudio() {
         </div>
 
         {/*
-          One animation's editor. Wide screens: the animation list on the left (1280px and up), the stage and its
-          colours in the middle, presets and motion on the right. Narrow screens: one column, with the stage stuck
-          to the top.
-          The middle column is `contents` there, so the stage stays stuck all the way down to the motion controls.
+          One animation's editor. Wide screens (1280px and up): the animation list on the left, and beside it the
+          stage with its colours, presets and motion under it. Narrow screens: one column, with the stage stuck to
+          the top.
+          The main column is `contents` there, so the stage stays stuck all the way down to the motion controls.
         */}
         <div
           hidden={!inStudio}
-          className="px-4 pb-20 pt-2 sm:px-8 sm:pt-6 lg:grid lg:min-h-[calc(100svh-76px)] [&[hidden]]:hidden lg:grid-cols-[minmax(0,1fr)_340px] lg:p-0 xl:grid-cols-[264px_minmax(0,1fr)_372px]"
+          className="px-4 pb-20 pt-2 sm:px-8 sm:pt-6 lg:grid lg:min-h-[calc(100svh-76px)] [&[hidden]]:hidden lg:grid-cols-[minmax(0,1fr)] lg:p-0 xl:grid-cols-[264px_minmax(0,1fr)]"
         >
           {/* Left: search and every animation */}
           <aside
@@ -449,7 +450,7 @@ export function AnimationStudio() {
             <span data-edge="line" className="kx-edge-line right-0" />
           </aside>
 
-          {/* Middle: stage, then its colours */}
+          {/* Main: stage, then its colours, presets and motion */}
           <div className="contents lg:block lg:min-w-0 lg:px-8 lg:pb-20 lg:pt-6 xl:px-10">
             <div className="contents lg:mx-auto lg:block lg:max-w-[1040px]">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -590,10 +591,15 @@ export function AnimationStudio() {
                 </div>
               </div>
 
-              {/* Colours: every colour the animation draws with, and a picker for the chosen one */}
+              {/* Colours: every colour the animation draws with. Clicking one opens a picker for it; clicking it again closes it. */}
               <section
                 aria-label={`${anim.name} colours`}
                 data-edge="box"
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape" || openSlot === null || (e.target as HTMLElement).tagName === "INPUT") return;
+                  setEditing(null);
+                  document.getElementById(`colour-part-${openSlot}`)?.focus();
+                }}
                 className={`relative mt-1 rounded-[18px] border ${EDGE} ${SURFACE} p-3 sm:p-4 lg:mt-5`}
               >
                 <div className="flex items-center justify-between pb-3 pl-0.5">
@@ -623,14 +629,16 @@ export function AnimationStudio() {
                   style={{ gridTemplateColumns: `repeat(${anim.colorLabels.length}, minmax(0, 1fr))` }}
                 >
                   {anim.colorLabels.map((label, i) => {
-                    const on = i === colorSlot;
+                    const on = i === openSlot;
                     return (
                       <button
                         key={label}
+                        id={`colour-part-${i}`}
                         type="button"
-                        onClick={() => setSlot(i)}
-                        aria-pressed={on}
-                        title={`${label} ${swatches[i]}`}
+                        onClick={() => setEditing(on ? null : { id: activeId, slot: i })}
+                        aria-expanded={on}
+                        aria-controls="colour-editor"
+                        title={`${on ? "Close" : "Change"} ${label} ${swatches[i]}`}
                         className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-0.5 pb-2 pt-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
                           on
                             ? "border-white/25 bg-white/[0.08]"
@@ -653,14 +661,150 @@ export function AnimationStudio() {
                   })}
                 </div>
 
-                <ColorPicker
-                  wide
-                  className="mt-4"
-                  label={anim.colorLabels[colorSlot]}
-                  value={swatches[colorSlot]}
-                  onChange={(hex) => setSwatch(colorSlot, hex)}
-                />
+                {/* Clipped while it opens and closes; the negative margin leaves room for thumbs and focus rings at the edges. */}
+                <AnimatePresence initial={false}>
+                  {openSlot !== null && (
+                    <motion.div
+                      id="colour-editor"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="-mx-3 -mb-3 overflow-hidden px-3 pb-3 sm:-mx-4 sm:-mb-4 sm:px-4 sm:pb-4"
+                    >
+                      <ColorPicker
+                        wide
+                        className="mt-4"
+                        label={anim.colorLabels[openSlot]}
+                        value={swatches[openSlot]}
+                        onChange={(hex) => setSwatch(openSlot, hex)}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </section>
+
+              {/* Presets and motion: side by side once there is room, stacked on phones */}
+              <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:mt-5 lg:gap-5">
+                {/* Presets */}
+                <section
+                  aria-label="Presets"
+                  data-edge="box"
+                  className={`relative rounded-[18px] border ${EDGE} ${SURFACE}`}
+                >
+                  <div className="flex h-11 items-center gap-2 px-3.5 text-[12px] font-medium text-zinc-400">
+                    <SwatchBook className="h-3.5 w-3.5" />
+                    Presets
+                  </div>
+
+                  <div className="space-y-1 px-2 pb-2">
+                    {WAVE_THEMES.map((theme) => {
+                      const active = cfg.theme === theme.id;
+                      const rowColors = active ? cfg.colors : presetColors(anim, theme.id).colors;
+                      return (
+                        <button
+                          key={theme.id}
+                          type="button"
+                          onClick={() => applyTheme(theme.id)}
+                          aria-pressed={active}
+                          className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors active:scale-[0.99] ${
+                            active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="animations-active-preset"
+                              transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                              className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.07]"
+                            />
+                          )}
+                          <span className="relative z-10 flex items-center gap-3">
+                            <span className="flex items-center -space-x-1">
+                              {rowColors.map((hex, i) => (
+                                <span
+                                  key={i}
+                                  className="h-3.5 w-3.5 rounded-full ring-1 ring-black/60"
+                                  style={{ backgroundColor: hex }}
+                                />
+                              ))}
+                            </span>
+                            <span className="text-[13px] font-medium">{theme.name}</span>
+                          </span>
+                          <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
+                            {active && themeIsCustom ? "edited" : rowColors[1]}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+
+                {/* Motion */}
+                <section
+                  aria-label={`${anim.name} controls`}
+                  data-edge="box"
+                  className={`relative rounded-[18px] border ${EDGE} ${SURFACE} p-2`}
+                >
+                  <div className="flex items-center justify-between px-1.5 pb-2 pt-1">
+                    <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      <span>
+                        Tune <span className="text-zinc-200">{anim.name}</span>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetMotion}
+                      disabled={motionIsDefault}
+                      className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {anim.params.map((p) => (
+                      <SliderCell
+                        key={p.key}
+                        label={p.label}
+                        value={cfg.params[p.key] ?? p.default}
+                        min={p.min}
+                        max={p.max}
+                        step={p.step}
+                        defaultValue={p.default}
+                        onChange={(v) => setParam(p.key, v)}
+                      />
+                    ))}
+
+                    <SliderCell
+                      label={COMMON_PARAMS.mouse.label}
+                      min={COMMON_PARAMS.mouse.min}
+                      max={COMMON_PARAMS.mouse.max}
+                      step={COMMON_PARAMS.mouse.step}
+                      value={cfg.mouse}
+                      defaultValue={COMMON_PARAMS.mouse.default}
+                      onChange={(v) => update({ mouse: v })}
+                    />
+                    <SliderCell
+                      label={COMMON_PARAMS.grain.label}
+                      min={COMMON_PARAMS.grain.min}
+                      max={COMMON_PARAMS.grain.max}
+                      step={COMMON_PARAMS.grain.step}
+                      value={cfg.grain}
+                      defaultValue={COMMON_PARAMS.grain.default}
+                      onChange={(v) => update({ grain: v })}
+                    />
+                    <ToggleCell label="Auto cursor" checked={cfg.autopilot} onChange={(v) => update({ autopilot: v })} />
+                    <ToggleCell label="Pause" checked={cfg.paused} onChange={(v) => update({ paused: v })} />
+                  </div>
+
+                  <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-zinc-500">
+                    Drag a bar to change it, double-click to reset. The preview plays while your pointer is on it. Auto
+                    cursor keeps the copied component moving when the pointer is away.
+                  </p>
+                </section>
+              </div>
 
               {/* Code */}
               <div ref={codeRef} className="scroll-mt-4">
@@ -728,132 +872,6 @@ export function AnimationStudio() {
               </div>
             </div>
           </div>
-
-          {/* Right: presets and motion. Wide screens: a panel docked to the window's edge. */}
-          <aside
-            aria-label={`${anim.name} settings`}
-            className={`relative mt-4 lg:mt-0 lg:border-t ${EDGE} lg:bg-[#120f16]`}
-          >
-            <div className="flex flex-col gap-4 lg:sticky lg:top-0 lg:max-h-svh lg:gap-0 lg:overflow-y-auto">
-              {/* Presets */}
-              <section
-                aria-label="Presets"
-                className={`overflow-hidden rounded-[18px] border ${EDGE} ${SURFACE} lg:overflow-visible lg:rounded-none lg:border-x-0 lg:border-t-0 lg:bg-transparent`}
-              >
-                <div className="flex h-11 items-center gap-2 px-3.5 text-[12px] font-medium text-zinc-400 lg:h-12 lg:px-5">
-                  <SwatchBook className="h-3.5 w-3.5" />
-                  Presets
-                </div>
-
-                <div className="space-y-1 px-2 pb-2 lg:px-3 lg:pb-3">
-                  {WAVE_THEMES.map((theme) => {
-                    const active = cfg.theme === theme.id;
-                    const rowColors = active ? cfg.colors : presetColors(anim, theme.id).colors;
-                    return (
-                      <button
-                        key={theme.id}
-                        type="button"
-                        onClick={() => applyTheme(theme.id)}
-                        aria-pressed={active}
-                        className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors active:scale-[0.99] ${
-                          active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-                        }`}
-                      >
-                        {active && (
-                          <motion.span
-                            layoutId="animations-active-preset"
-                            transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                            className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.07]"
-                          />
-                        )}
-                        <span className="relative z-10 flex items-center gap-3">
-                          <span className="flex items-center -space-x-1">
-                            {rowColors.map((hex, i) => (
-                              <span
-                                key={i}
-                                className="h-3.5 w-3.5 rounded-full ring-1 ring-black/60"
-                                style={{ backgroundColor: hex }}
-                              />
-                            ))}
-                          </span>
-                          <span className="text-[13px] font-medium">{theme.name}</span>
-                        </span>
-                        <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
-                          {active && themeIsCustom ? "edited" : rowColors[1]}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-
-              {/* Motion */}
-              <section
-                aria-label={`${anim.name} controls`}
-                className={`rounded-[18px] border ${EDGE} ${SURFACE} p-2 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-3 lg:pb-6 lg:pt-1`}
-              >
-                <div className="flex items-center justify-between px-1.5 pb-2 pt-1 lg:h-12 lg:px-2 lg:pb-0 lg:pt-0">
-                  <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    <span>
-                      Tune <span className="text-zinc-200">{anim.name}</span>
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={resetMotion}
-                    disabled={motionIsDefault}
-                    className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5">
-                  {anim.params.map((p) => (
-                    <SliderCell
-                      key={p.key}
-                      label={p.label}
-                      value={cfg.params[p.key] ?? p.default}
-                      min={p.min}
-                      max={p.max}
-                      step={p.step}
-                      defaultValue={p.default}
-                      onChange={(v) => setParam(p.key, v)}
-                    />
-                  ))}
-
-                  <SliderCell
-                    label={COMMON_PARAMS.mouse.label}
-                    min={COMMON_PARAMS.mouse.min}
-                    max={COMMON_PARAMS.mouse.max}
-                    step={COMMON_PARAMS.mouse.step}
-                    value={cfg.mouse}
-                    defaultValue={COMMON_PARAMS.mouse.default}
-                    onChange={(v) => update({ mouse: v })}
-                  />
-                  <SliderCell
-                    label={COMMON_PARAMS.grain.label}
-                    min={COMMON_PARAMS.grain.min}
-                    max={COMMON_PARAMS.grain.max}
-                    step={COMMON_PARAMS.grain.step}
-                    value={cfg.grain}
-                    defaultValue={COMMON_PARAMS.grain.default}
-                    onChange={(v) => update({ grain: v })}
-                  />
-                  <ToggleCell label="Auto cursor" checked={cfg.autopilot} onChange={(v) => update({ autopilot: v })} />
-                  <ToggleCell label="Pause" checked={cfg.paused} onChange={(v) => update({ paused: v })} />
-                </div>
-
-                <p className="px-1.5 pb-1 pt-2.5 text-[11px] leading-relaxed text-zinc-500 lg:px-2">
-                  Drag a bar to change it, double-click to reset. The preview plays while your pointer is on it. Auto
-                  cursor keeps the copied component moving when the pointer is away.
-                </p>
-              </section>
-            </div>
-            <span data-edge="line" className="kx-edge-line left-0 hidden lg:block" />
-          </aside>
         </div>
       </main>
     </div>
