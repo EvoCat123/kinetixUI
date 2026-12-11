@@ -9,7 +9,7 @@ const chrome = ANIMATIONS.find((a) => a.id === "liquid-chrome")!;
 function tuned(): ShaderConfig {
   const cfg = defaultConfig(chrome, "ocean");
   cfg.bg = "#010203";
-  cfg.colors = ["#111111", "#222222", "#eeeeee"];
+  cfg.colors = ["#111111", "#222222", "#eeeeee", "#ff00aa"];
   cfg.params = { warp: 1.25, speed: 0.35, gloss: 0.42, scale: 2.5 };
   cfg.mouse = 1.5;
   cfg.grain = 0.1;
@@ -61,7 +61,9 @@ describe("buildShaderComponent", () => {
   it("bakes the visitor's values into the defaults", () => {
     const src = buildShaderComponent(chrome, tuned());
     expect(src).toContain('bg: "#010203"');
-    expect(src).toContain('colors: ["#111111", "#222222", "#eeeeee"]');
+    expect(src).toContain('colors: ["#111111", "#222222", "#eeeeee", "#ff00aa"] as [string, string, string, string],');
+    expect(src).toContain("/** [shadow, body, shine, glint] */");
+    expect(src).toContain("colors?: [string, string, string, string];");
     expect(src).toContain("warp: 1.25,");
     expect(src).toContain("speed: 0.35,");
     expect(src).toContain("gloss: 0.42,");

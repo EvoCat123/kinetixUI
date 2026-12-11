@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, GitBranch, SlidersHorizontal, Sparkles } from "lucide-react";
+import { textOn } from "@/lib/color";
 import { NAV_ITEMS, type NavId } from "@/lib/nav";
 
 const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
@@ -19,7 +20,9 @@ interface SiteHeaderProps {
 
 export function SiteHeader({ current, accent, onTune }: SiteHeaderProps) {
   const primaryClass =
-    "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-black transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
+    "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
+  // The accent can be any colour someone picks, black included: keep the label readable on it.
+  const primaryStyle = { backgroundColor: accent, color: textOn(accent) };
 
   return (
     <header className="relative z-20 mx-auto flex max-w-[1220px] flex-wrap items-center gap-x-5 gap-y-4 px-5 py-5 sm:px-8 lg:flex-nowrap">
@@ -82,13 +85,13 @@ export function SiteHeader({ current, accent, onTune }: SiteHeaderProps) {
             onClick={onTune}
             aria-label="Tune colors"
             className={primaryClass}
-            style={{ backgroundColor: accent }}
+            style={primaryStyle}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
             <span className="hidden min-[400px]:inline">Tune Colors</span>
           </button>
         ) : (
-          <Link href="/" className={primaryClass} style={{ backgroundColor: accent }}>
+          <Link href="/" className={primaryClass} style={primaryStyle}>
             <span className="hidden min-[400px]:inline">Open studio</span>
             <span className="min-[400px]:hidden">Studio</span>
             <ArrowRight className="h-3.5 w-3.5" />

@@ -14,16 +14,17 @@ component that works the moment you paste it.
   - `GradientWaves.tsx` is the whole component, with your tuned values baked in. It needs only React.
   - `Hero.tsx` shows how to place it on a page.
   - Copy works even where the browser blocks the clipboard API.
-- **Animations page** (`/animations/`): four more GPU shaders, each with its own maths: **Thermal LED Matrix**,
-  **Liquid Chrome**, **Neon Topography** and **Hyperspeed Warp**. One large live stage (one WebGL context, the
-  shader swaps in place) with previous/next arrows, an always-open Presets panel with four colour swatches, and a
-  tuner for four motion controls, mouse strength, grain, auto cursor and pause. Every change eases in; every shader
-  follows the pointer and adds anti-banding grain.
-  - **Copy component**: the whole `ThermalLED.tsx` (etc.), your values baked in, React only.
+- **Animations page** (`/animations/`): a gallery of live cards, three across (**Liquid Chrome**, **Neon
+  Topography** and **Hyperspeed Warp**), each with its own maths. Opening a card goes to that animation's editor
+  (`/animations/<id>/`): one large live stage with previous/next arrows, the five presets, and a colour picker for
+  every colour the animation draws with (saturation/brightness square, hue bar, eyedropper where the browser has
+  one, Hex/RGB/HSL field with copy, quick swatches). Then four motion controls, mouse strength, grain, auto cursor and
+  pause. Every change eases in; every shader follows the pointer and adds anti-banding grain.
+  - **Copy component**: the whole `LiquidChrome.tsx` (etc.), your values baked in, React only.
   - **Copy for AI**: a ready prompt for an AI coding assistant, with setup steps, props and the component.
   - **Copy link**: a URL that reopens your exact look.
   - **Heart**: saved in this browser.
-  - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour swatches.
+  - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour picker.
 - **Section pages**: Slides & Video, Wallpapers and Palettes show "Coming soon" for now.
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
@@ -65,9 +66,12 @@ and a test type-checks every copied component as if it were pasted into a fresh 
 ### Adding an animation
 
 1. Write the fragment shader in `src/shaders/<name>.ts`, wrapped in `withPrelude(...)`. It gets `u_time`, `u_res`,
-   `u_mouse`, `u_trail`, four colours and its three controls in `u_p`; finish with `gl_FragColor = vec4(kxFinish(col), 1.0);`.
-2. Add an entry to `src/lib/animations.ts` (name, component name, colour labels, four controls) and append it to
-   `ANIMATIONS`. The page, the stage arrows, share links and copied code all pick it up.
+   `u_mouse`, `u_trail`, the background `u_bg`, up to four colours `u_c1`…`u_c4` and its three controls in `u_p`;
+   finish with `gl_FragColor = vec4(kxFinish(col), 1.0);`. Draw every colour from those uniforms (no hard-coded
+   white), so all of it can be changed on the site.
+2. Add an entry to `src/lib/animations.ts` (name, component name, category, a label per colour, four controls; a
+   fourth colour needs `extraColors`) and append it to `ANIMATIONS`. The gallery, its page, the stage arrows, share
+   links and copied code all pick it up.
 
 ## Run locally
 

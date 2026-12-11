@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { AnimationStudio } from "@/components/studio/AnimationStudio";
+import { ANIMATIONS } from "@/lib/animations";
 
 export const metadata: Metadata = {
   title: "Animations — kinetixUI",
-  description:
-    "Live WebGL shaders — Thermal LED Matrix, Liquid Chrome, Neon Topography and Hyperspeed Warp. Tune colours and motion, then copy a component that works the moment you paste it.",
+  description: `Live WebGL shaders — ${ANIMATIONS.map((a) => a.name).join(", ")}. Tune every colour and the motion, then copy a component that works the moment you paste it.`,
 };
 
+/** Drawn by the layout's AnimationStudio. */
 export default function AnimationsPage() {
-  return <AnimationStudio />;
+  return null;
 }

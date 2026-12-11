@@ -6,6 +6,7 @@ import { withPrelude } from "./prelude";
  * steep the ground is. The pointer sinks a gravity well that pulls the contours into rings.
  *
  * u_p.x = contour levels, u_p.y = scale, u_p.z = glow
+ * u_c1 = low ground and minor lines, u_c2 = lines, u_c3 = peaks (major lines up high)
  */
 export const NEON_TOPOGRAPHY_FRAG = withPrelude(`
 vec3 topoPermute(vec3 x) {
@@ -97,7 +98,7 @@ void main() {
   col += lineCol * gMinor * 0.35 * glow;
   col += majorCol * gMajor * 0.45 * glow;
   col = mix(col, lineCol * (1.1 + near), minor * 0.75);
-  col = mix(col, majorCol * (1.2 + near * 0.6) + 0.06, major);
+  col = mix(col, majorCol * (1.28 + near * 0.6), major);
   col += u_c2 * near * 0.08 * glow;
 
   vec2 q = fc / u_res - 0.5;

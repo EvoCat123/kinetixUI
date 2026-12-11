@@ -6,6 +6,7 @@ import { withPrelude } from "./prelude";
  * finite-difference guesses. The pointer dents the surface and drags expanding ripples behind it.
  *
  * u_p.x = warp, u_p.y = gloss, u_p.z = scale
+ * u_c1 = shadow, u_c2 = body, u_c3 = shine, u_c4 = glint (the softboxes and the key light reflected in the metal)
  */
 export const LIQUID_CHROME_FRAG = withPrelude(`
 // Value noise: returns (value, d/dx, d/dy).
@@ -51,7 +52,7 @@ vec3 lcEnv(vec3 r, float gloss) {
   col += u_c3 * exp(-abs(y - 0.02) / (0.015 + soft * 0.4)) * 0.5;
   float s1 = 1.0 - smoothstep(0.05, 0.05 + soft, abs(r.x + 0.45));
   float s2 = 1.0 - smoothstep(0.03, 0.03 + soft, abs(r.x - 0.35 + r.y * 0.2));
-  col += vec3(s1 * 0.6 + s2 * 0.45) * smoothstep(0.05, 0.4, y);
+  col += u_c4 * (s1 * 0.6 + s2 * 0.45) * smoothstep(0.05, 0.4, y);
   return col;
 }
 
@@ -114,7 +115,7 @@ void main() {
   float shin = mix(16.0, 360.0, gloss * gloss);
   vec3 L1 = normalize(vec3(-0.45, 0.65, 0.62));
   vec3 L2 = normalize(vec3(0.6, -0.35, 0.7));
-  col += vec3(1.0) * pow(max(dot(rd, L1), 0.0), shin) * (0.4 + 1.2 * gloss);
+  col += u_c4 * pow(max(dot(rd, L1), 0.0), shin) * (0.4 + 1.2 * gloss);
   col += u_c3 * pow(max(dot(rd, L2), 0.0), shin * 0.6) * (0.25 + 0.5 * gloss);
   col *= 0.6 + 0.4 * smoothstep(0.15, 0.75, H + Hs * 2.0);
 

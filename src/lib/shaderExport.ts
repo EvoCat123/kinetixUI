@@ -31,6 +31,19 @@ function slotKeys(anim: AnimationDef) {
   return { speed: bySlot("speed"), params: [bySlot(0), bySlot(1), bySlot(2)] };
 }
 
+/** `[string, string, string]`, one `string` per colour. */
+function colorsType(cfg: ShaderConfig): string {
+  return `[${cfg.colors.map(() => "string").join(", ")}]`;
+}
+
+/** "shadow, body, shine, glint": what each entry of `colors` paints. */
+function colorNames(anim: AnimationDef): string {
+  return anim.colorLabels
+    .slice(1)
+    .map((l) => l.toLowerCase())
+    .join(", ");
+}
+
 /** The full component file, with the visitor's values baked in as defaults. */
 export function buildShaderComponent(anim: AnimationDef, cfg: ShaderConfig): string {
   const name = anim.componentName;
@@ -40,7 +53,7 @@ export function buildShaderComponent(anim: AnimationDef, cfg: ShaderConfig): str
 
   const defaults = [
     `  bg: ${JSON.stringify(cfg.bg)},`,
-    `  colors: ${colors} as [string, string, string],`,
+    `  colors: ${colors} as ${colorsType(cfg)},`,
     ...anim.params.map((p) => `  ${p.key}: ${paramValue(p, cfg)},`),
     `  mouse: ${formatValue(cfg.mouse, mouse.step)},`,
     `  grain: ${formatValue(cfg.grain, grain.step)},`,
@@ -48,12 +61,11 @@ export function buildShaderComponent(anim: AnimationDef, cfg: ShaderConfig): str
     `  paused: ${cfg.paused},`,
   ].join("\n");
 
-  const [, c1, c2, c3] = anim.colorLabels;
   const props = [
     `  /** Background colour. */`,
     `  bg?: string;`,
-    `  /** [${c1.toLowerCase()}, ${c2.toLowerCase()}, ${c3.toLowerCase()}] */`,
-    `  colors?: [string, string, string];`,
+    `  /** [${colorNames(anim)}] */`,
+    `  colors?: ${colorsType(cfg)};`,
     ...anim.params.flatMap((p) => [`  /** ${p.doc}, ${p.min} – ${p.max} */`, `  ${p.key}?: number;`]),
     `  /** ${mouse.doc}, ${mouse.min} – ${mouse.max} */`,
     `  mouse?: number;`,
@@ -160,10 +172,9 @@ ${lines.map((l) => `        ${l}`).join("\n")}
 export function buildAiPrompt(anim: AnimationDef, cfg: ShaderConfig): string {
   const name = anim.componentName;
   const { mouse, grain } = COMMON_PARAMS;
-  const [, c1, c2, c3] = anim.colorLabels;
   const propLines = [
     `- \`bg\` (string): background colour. Now ${cfg.bg}.`,
-    `- \`colors\` ([string, string, string]): ${c1.toLowerCase()}, ${c2.toLowerCase()}, ${c3.toLowerCase()}. Now ${cfg.colors.join(", ")}.`,
+    `- \`colors\` (${colorsType(cfg)}): ${colorNames(anim)}. Now ${cfg.colors.join(", ")}.`,
     ...anim.params.map((p) => `- \`${p.key}\` (${p.min} – ${p.max}): ${p.doc}. Now ${paramValue(p, cfg)}.`),
     `- \`mouse\` (${mouse.min} – ${mouse.max}): ${mouse.doc}. Now ${formatValue(cfg.mouse, mouse.step)}.`,
     `- \`grain\` (${grain.min} – ${grain.max}): ${grain.doc}. Now ${formatValue(cfg.grain, grain.step)}.`,

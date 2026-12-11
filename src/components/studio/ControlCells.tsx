@@ -156,30 +156,3 @@ export function ToggleCell({ label, checked, onChange }: ToggleCellProps) {
     </button>
   );
 }
-
-interface SwatchTileProps {
-  label: string;
-  value: string;
-  onChange: (hex: string) => void;
-}
-
-/** One colour as a big tappable swatch with its name and hex. Tapping opens the system colour picker. */
-export function SwatchTile({ label, value, onChange }: SwatchTileProps) {
-  return (
-    <label className="group relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-white/[0.08] bg-black/35 p-1.5 pb-2 transition-colors hover:border-white/20 focus-within:ring-2 focus-within:ring-white/35">
-      <span
-        className="h-8 w-full rounded-lg ring-1 ring-white/15 transition-transform duration-150 group-active:scale-[0.96]"
-        style={{ backgroundColor: value }}
-      />
-      <span className="max-w-full truncate font-mono text-[9.5px] uppercase tracking-wide text-zinc-300">{label}</span>
-      <span className="font-mono text-[9.5px] uppercase leading-none text-zinc-500">{value.replace("#", "")}</span>
-      <input
-        type="color"
-        aria-label={`${label} colour`}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-      />
-    </label>
-  );
-}

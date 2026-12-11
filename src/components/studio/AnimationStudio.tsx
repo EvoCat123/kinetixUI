@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Check,
@@ -18,16 +20,22 @@ import {
 } from "lucide-react";
 import { KinetixShader } from "@/components/KinetixShader";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SliderCell, SwatchTile, ToggleCell } from "@/components/studio/ControlCells";
+import { AnimationGallery, isPlainClick } from "@/components/studio/AnimationGallery";
+import { ColorPicker } from "@/components/studio/ColorPicker";
+import { SliderCell, ToggleCell } from "@/components/studio/ControlCells";
+import { animationIdFromPath, animationsPath } from "@/lib/animationRoutes";
 import {
   ANIMATIONS,
   ANIMATION_MAP,
   COMMON_PARAMS,
   colorsChanged,
   defaultConfig,
+  isNew,
+  presetColors,
   toShaderValues,
   type ShaderConfig,
 } from "@/lib/animations";
+import { textOn } from "@/lib/color";
 import { copyText } from "@/lib/copyText";
 import { readFavorites, writeFavorites } from "@/lib/favorites";
 import { buildAiPrompt, buildShaderComponent, buildShaderUsage } from "@/lib/shaderExport";
@@ -40,9 +48,20 @@ type CodeTab = "component" | "usage";
 const initialConfigs = () =>
   Object.fromEntries(ANIMATIONS.map((a) => [a.id, defaultConfig(a)])) as Record<string, ShaderConfig>;
 
+/**
+ * The Animations section: a gallery of every animation (/animations/) and the editor for one
+ * (/animations/<id>/). Both live in the section's layout, so switching between them keeps what was tuned and the
+ * live canvases stay put. The URL is changed with history.pushState, which Next.js passes on to usePathname.
+ */
 export function AnimationStudio() {
-  const [activeId, setActiveId] = useState(ANIMATIONS[0].id);
+  const router = useRouter();
+  const routeId = animationIdFromPath(usePathname() ?? "");
+  const inStudio = routeId !== null;
+  // While the gallery is up, the hidden stage keeps the last animation, so it doesn't rebuild a shader for nothing.
+  const [lastId, setLastId] = useState(routeId ?? ANIMATIONS[0].id);
+  const activeId = routeId ?? lastId;
   const [configs, setConfigs] = useState(initialConfigs);
+  const [slot, setSlot] = useState(1);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [copied, setCopied] = useState<CopyTarget | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -58,29 +77,51 @@ export function AnimationStudio() {
   const values = useMemo(() => toShaderValues(anim, cfg), [anim, cfg]);
   const isFavorite = favorites.includes(activeId);
   const accent = cfg.colors[1];
+  const colorSlot = Math.min(slot, anim.colorLabels.length - 1);
+
+  useEffect(() => {
+    if (routeId) setLastId(routeId);
+  }, [routeId]);
+
+  useEffect(() => {
+    document.title = inStudio ? `${anim.name} — kinetixUI` : "Animations — kinetixUI";
+  }, [inStudio, anim.name]);
 
   // Open a shared look from the URL, and load hearts saved in this browser.
   useEffect(() => {
     const shared = decodeShareState(window.location.search);
     if (shared) {
-      setActiveId(shared.anim.id);
       setConfigs((prev) => ({ ...prev, [shared.anim.id]: shared.config }));
+      // Older links point at the gallery (/animations/?a=…): move to the animation's own page.
+      if (animationIdFromPath(window.location.pathname) !== shared.anim.id) {
+        router.replace(`/animations/${shared.anim.id}/${window.location.search}`, { scroll: false });
+      }
     }
     setFavorites(readFavorites());
     setCanFullscreen(Boolean(document.fullscreenEnabled));
     return () => clearTimeout(copyTimer.current);
-  }, []);
+  }, [router]);
 
-  const select = useCallback((id: string) => {
-    setActiveId(id);
-    const url = new URL(window.location.href);
-    url.search = `?a=${id}`;
-    window.history.replaceState(null, "", url);
-  }, []);
+  /** Shows the gallery (null) or one animation, and puts it in the address bar. */
+  const go = (id: string | null, how: "push" | "replace") => {
+    const url = animationsPath(id, window.location.pathname);
+    if (how === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
+  };
+
+  const open = (id: string) => {
+    go(id, "push");
+    window.scrollTo({ top: 0 });
+  };
+
+  const backToGallery = () => {
+    go(null, "push");
+    window.scrollTo({ top: 0 });
+  };
 
   const step = (dir: 1 | -1) => {
     const i = ANIMATIONS.findIndex((a) => a.id === activeId);
-    select(ANIMATIONS[(i + dir + ANIMATIONS.length) % ANIMATIONS.length].id);
+    go(ANIMATIONS[(i + dir + ANIMATIONS.length) % ANIMATIONS.length].id, "replace");
   };
 
   const update = (patch: Partial<ShaderConfig>) =>
@@ -92,17 +133,17 @@ export function AnimationStudio() {
       [activeId]: { ...prev[activeId], params: { ...prev[activeId].params, [key]: value } },
     }));
 
-  const setColor = (idx: 0 | 1 | 2, hex: string) =>
+  /** Colour slot i of [bg, ...colors]. */
+  const setSwatch = (i: number, hex: string) =>
     setConfigs((prev) => {
-      const colors: [string, string, string] = [...prev[activeId].colors];
-      colors[idx] = hex;
-      return { ...prev, [activeId]: { ...prev[activeId], colors } };
+      const c = prev[activeId];
+      if (i === 0) return { ...prev, [activeId]: { ...c, bg: hex } };
+      const colors = [...c.colors];
+      colors[i - 1] = hex;
+      return { ...prev, [activeId]: { ...c, colors } };
     });
 
-  const applyTheme = (theme: ThemeId) => {
-    const t = THEME_MAP[theme];
-    update({ theme, bg: t.bg, colors: [...t.colors] });
-  };
+  const applyTheme = (theme: ThemeId) => update({ theme, ...presetColors(anim, theme) });
 
   /** Motion back to defaults; colours stay. */
   const resetMotion = () =>
@@ -131,6 +172,7 @@ export function AnimationStudio() {
     else if (target === "ai") text = buildAiPrompt(anim, cfg);
     else if (target === "link") {
       const url = new URL(window.location.href);
+      url.pathname = animationsPath(anim.id, url.pathname);
       url.search = `?${encodeShareState(anim, cfg)}`;
       url.hash = "";
       text = url.toString();
@@ -168,7 +210,7 @@ export function AnimationStudio() {
     return codeTab === "component" ? buildShaderComponent(anim, deferredCfg) : buildShaderUsage(anim, deferredCfg);
   }, [codeOpen, codeTab, anim, deferredCfg]);
 
-  const themeIsCustom = colorsChanged(cfg);
+  const themeIsCustom = colorsChanged(anim, cfg);
   const fileName = `${anim.componentName}.tsx`;
   const swatches = [cfg.bg, ...cfg.colors];
 
@@ -185,20 +227,60 @@ export function AnimationStudio() {
       <SiteHeader current="animations" accent={accent} />
 
       <main className="relative z-10 mx-auto max-w-[1320px] px-4 pb-20 pt-2 sm:px-8 sm:pt-6">
-        {/* Title */}
+        {/* Gallery. Hidden, not removed, while an animation is open, so its canvases don't get rebuilt. */}
+        <div hidden={inStudio}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">New</span>
+                <span>{ANIMATIONS.length} GPU shaders · live tuning</span>
+              </div>
+              <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[46px]">
+                Animations
+              </h1>
+            </div>
+            <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
+              Open one to shape every colour and its motion, then copy a component that works the moment you paste
+              it.
+            </p>
+          </div>
+
+          <div className="mt-6 lg:mt-8">
+            <AnimationGallery animations={ANIMATIONS} configs={configs} onOpen={open} />
+          </div>
+        </div>
+
+        {/* One animation's editor */}
+        <div hidden={!inStudio}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">New</span>
-              <span>{ANIMATIONS.length} GPU shaders · live tuning</span>
+            <Link
+              href="/animations/"
+              prefetch={false}
+              onClick={(e) => {
+                if (!isPlainClick(e)) return;
+                e.preventDefault();
+                backToGallery();
+              }}
+              className="-ml-1.5 mb-3 inline-flex h-8 items-center gap-1 rounded-lg pl-1 pr-2.5 text-[12.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.97]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              All animations
+            </Link>
+            <div className="mb-2 flex items-center gap-2">
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">{anim.category}</span>
+              {isNew(anim) && (
+                <span className="rounded-[6px] bg-[#3a2a6e]/90 px-1.5 py-[2px] text-[10px] font-semibold uppercase tracking-[0.12em] text-[#cbbaff]">
+                  New
+                </span>
+              )}
             </div>
             <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[46px]">
-              Animations
+              {anim.name}
             </h1>
           </div>
           <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
-            Flip through them on the stage, shape the colours and motion, then copy a component that works the
-            moment you paste it.
+            {anim.description}
           </p>
         </div>
 
@@ -266,8 +348,8 @@ export function AnimationStudio() {
               <button
                 type="button"
                 onClick={() => copy("code")}
-                className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-semibold text-black transition-[filter,transform] hover:brightness-110 active:scale-[0.98]"
-                style={{ backgroundColor: accent }}
+                className="flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl px-3 text-[13px] font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-[filter,transform] hover:brightness-110 active:scale-[0.98]"
+                style={{ backgroundColor: accent, color: textOn(accent) }}
               >
                 {copied === "code" ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
                 <span className="truncate">
@@ -306,33 +388,19 @@ export function AnimationStudio() {
           </div>
 
           <div className="flex min-w-0 flex-col gap-4">
-            {/* Colours: always-open presets plus the four colours */}
+            {/* Presets */}
             <section
-              aria-label="Colours"
+              aria-label="Presets"
               className="overflow-hidden rounded-[18px] border border-white/[0.07] bg-[#121115]"
             >
-              <div className="flex h-10 items-center justify-between border-b border-white/[0.07] px-3">
-                <span className="w-14" />
+              <div className="flex h-10 items-center justify-center border-b border-white/[0.07] px-3">
                 <span className="font-mono text-[11px] text-zinc-400">Presets</span>
-                <div className="flex w-14 justify-end">
-                  {themeIsCustom && (
-                    <button
-                      type="button"
-                      onClick={() => applyTheme(cfg.theme)}
-                      title="Back to the preset's colours"
-                      aria-label="Back to the preset's colours"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
               </div>
 
               <div className="space-y-1 p-2">
                 {WAVE_THEMES.map((theme) => {
                   const active = cfg.theme === theme.id;
-                  const rowColors = active ? cfg.colors : theme.colors;
+                  const rowColors = active ? cfg.colors : presetColors(anim, theme.id).colors;
                   return (
                     <button
                       key={theme.id}
@@ -370,22 +438,76 @@ export function AnimationStudio() {
                 })}
               </div>
 
-              <div className="border-t border-white/[0.07] px-3 pb-3 pt-3">
-                <div className="flex items-center gap-2 px-1 text-xs font-medium text-zinc-300">
-                  <Palette className="h-3.5 w-3.5 text-zinc-400" />
-                  Customize {THEME_MAP[cfg.theme].name} colors
-                </div>
-                <div className="mt-3 grid grid-cols-4 gap-1.5">
-                  {anim.colorLabels.map((label, i) => (
-                    <SwatchTile
-                      key={label}
-                      label={label}
-                      value={swatches[i]}
-                      onChange={(hex) => (i === 0 ? update({ bg: hex }) : setColor((i - 1) as 0 | 1 | 2, hex))}
-                    />
-                  ))}
-                </div>
+            </section>
+
+            {/* Colours: every colour the animation draws with, and a picker for the chosen one */}
+            <section
+              aria-label={`${anim.name} colours`}
+              className="rounded-[18px] border border-white/[0.07] bg-[#121115] p-3"
+            >
+              <div className="flex items-center justify-between pb-2.5 pl-0.5">
+                <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
+                  <Palette className="h-3.5 w-3.5" />
+                  <span>
+                    Colours <span className="text-zinc-600">·</span>{" "}
+                    <span className="text-zinc-200">{THEME_MAP[cfg.theme].name}</span>
+                    {themeIsCustom && <span className="text-zinc-500"> (edited)</span>}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => applyTheme(cfg.theme)}
+                  disabled={!themeIsCustom}
+                  title="Back to the preset's colours"
+                  className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Reset
+                </button>
               </div>
+
+              <div
+                aria-label="Colour to change"
+                className="grid gap-1.5"
+                style={{ gridTemplateColumns: `repeat(${anim.colorLabels.length}, minmax(0, 1fr))` }}
+              >
+                {anim.colorLabels.map((label, i) => {
+                  const on = i === colorSlot;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setSlot(i)}
+                      aria-pressed={on}
+                      title={`${label} ${swatches[i]}`}
+                      className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-0.5 pb-2 pt-1.5 outline-none sm:px-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] ${
+                        on
+                          ? "border-white/25 bg-white/[0.08]"
+                          : "border-white/[0.06] bg-black/30 hover:border-white/15 hover:bg-white/[0.03]"
+                      }`}
+                    >
+                      <span
+                        className="h-7 w-[calc(100%-4px)] rounded-lg ring-1 ring-inset ring-white/15 sm:w-full"
+                        style={{ backgroundColor: swatches[i] }}
+                      />
+                      <span
+                        className={`max-w-full truncate font-mono text-[9px] uppercase sm:text-[9.5px] sm:tracking-wide ${
+                          on ? "text-white" : "text-zinc-400"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <ColorPicker
+                className="mt-3.5"
+                label={anim.colorLabels[colorSlot]}
+                value={swatches[colorSlot]}
+                onChange={(hex) => setSwatch(colorSlot, hex)}
+              />
             </section>
 
             {/* Motion */}
@@ -518,6 +640,7 @@ export function AnimationStudio() {
               </motion.section>
             )}
           </AnimatePresence>
+        </div>
         </div>
       </main>
     </div>

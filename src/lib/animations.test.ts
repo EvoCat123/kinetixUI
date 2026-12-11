@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { ANIMATIONS, COMMON_PARAMS, defaultConfig, snapToStep, toShaderValues } from "@/lib/animations";
-import { KX_TRAIL } from "@/lib/shaderRuntime";
+import {
+  ANIMATIONS,
+  COMMON_PARAMS,
+  colorsChanged,
+  defaultConfig,
+  presetColors,
+  snapToStep,
+  toShaderValues,
+} from "@/lib/animations";
+import { KX_COLORS, KX_TRAIL } from "@/lib/shaderRuntime";
+import { WAVE_THEMES } from "@/lib/themes";
 import { PRELUDE } from "@/shaders/prelude";
 
 describe("ANIMATIONS", () => {
@@ -8,13 +17,13 @@ describe("ANIMATIONS", () => {
     expect(ANIMATIONS.find((a) => a.id === "gradient-waves")).toBeUndefined();
   });
 
-  it("ships batch 1: four shaders", () => {
+  it("ships batch 1: three shaders (Thermal LED Matrix was taken out)", () => {
     expect(ANIMATIONS.filter((a) => a.batch === 1).map((a) => a.name)).toEqual([
-      "Thermal LED Matrix",
       "Liquid Chrome",
       "Neon Topography",
       "Hyperspeed Warp",
     ]);
+    expect(ANIMATIONS.find((a) => a.id === "thermal-led")).toBeUndefined();
   });
 
   it("has unique ids and component names", () => {
@@ -53,6 +62,45 @@ describe("ANIMATIONS", () => {
 
   it("declares as many trail points in GLSL as the runtime sends", () => {
     expect(PRELUDE).toContain(`uniform vec3 u_trail[${KX_TRAIL}];`);
+  });
+
+  it("declares every colour uniform the runtime sends", () => {
+    for (let i = 1; i <= KX_COLORS; i++) expect(PRELUDE).toContain(`uniform vec3 u_c${i};`);
+  });
+});
+
+describe("colours", () => {
+  it.each(ANIMATIONS.map((a) => [a.name, a] as const))("%s names every colour each preset gives it", (_, a) => {
+    expect(a.colorLabels.length - 1, "more colours than the runtime sends").toBeLessThanOrEqual(KX_COLORS);
+    expect(new Set(a.colorLabels).size).toBe(a.colorLabels.length);
+    for (const t of WAVE_THEMES) {
+      const { colors } = presetColors(a, t.id);
+      expect(colors, t.id).toHaveLength(a.colorLabels.length - 1);
+      for (const c of colors) expect(c, t.id).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+
+  it.each(ANIMATIONS.map((a) => [a.name, a] as const))("%s draws with every colour it offers", (_, a) => {
+    const body = a.frag.slice(PRELUDE.length);
+    expect(body).toMatch(/u_bg/);
+    for (let i = 1; i < a.colorLabels.length; i++) expect(body, a.colorLabels[i]).toContain(`u_c${i}`);
+  });
+
+  it("gives Liquid Chrome's glints and Hyperspeed Warp's stars their own colour", () => {
+    const chrome = ANIMATIONS.find((a) => a.id === "liquid-chrome")!;
+    const warp = ANIMATIONS.find((a) => a.id === "hyperspeed-warp")!;
+    expect(chrome.colorLabels.at(-1)).toBe("Glint");
+    expect(defaultConfig(chrome).colors.at(-1)).toBe("#ffffff");
+    expect(warp.colorLabels.at(-1)).toBe("Stars");
+    expect(defaultConfig(warp, "ocean").colors).toEqual(["#1d4ed8", "#38bdf8", "#e0f2fe", "#e0f2fe"]);
+  });
+
+  it("notices when any colour, extras included, moves off the preset", () => {
+    const chrome = ANIMATIONS.find((a) => a.id === "liquid-chrome")!;
+    const cfg = defaultConfig(chrome);
+    expect(colorsChanged(chrome, cfg)).toBe(false);
+    cfg.colors = [...cfg.colors.slice(0, -1), "#ff0000"];
+    expect(colorsChanged(chrome, cfg)).toBe(true);
   });
 });
 

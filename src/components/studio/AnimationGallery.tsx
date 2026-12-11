@@ -1,0 +1,71 @@
+"use client";
+
+import { useMemo, type MouseEvent } from "react";
+import Link from "next/link";
+import { KinetixShader } from "@/components/KinetixShader";
+import { isNew, toShaderValues, type AnimationDef, type ShaderConfig } from "@/lib/animations";
+
+/** A plain left click. Cmd, Ctrl, Shift and middle clicks are left to the browser, so "open in new tab" works. */
+export function isPlainClick(e: MouseEvent) {
+  return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+}
+
+interface AnimationGalleryProps {
+  animations: AnimationDef[];
+  /** Each animation's current look, so a card shows what was tuned. */
+  configs: Record<string, ShaderConfig>;
+  onOpen: (id: string) => void;
+}
+
+/** Every animation as a card with a live preview, three across on wide screens. */
+export function AnimationGallery({ animations, configs, onOpen }: AnimationGalleryProps) {
+  return (
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+      {animations.map((anim) => (
+        <li key={anim.id}>
+          <AnimationCard anim={anim} config={configs[anim.id]} onOpen={onOpen} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AnimationCard({
+  anim,
+  config,
+  onOpen,
+}: {
+  anim: AnimationDef;
+  config: ShaderConfig;
+  onOpen: (id: string) => void;
+}) {
+  const values = useMemo(() => toShaderValues(anim, config), [anim, config]);
+
+  return (
+    <Link
+      href={`/animations/${anim.id}/`}
+      prefetch={false}
+      onClick={(e) => {
+        if (!isPlainClick(e)) return;
+        e.preventDefault();
+        onOpen(anim.id);
+      }}
+      className="group block rounded-[22px] border border-white/[0.06] bg-[#141318] p-2.5 outline-none transition-[border-color,background-color,transform] duration-200 ease-out hover:border-white/[0.13] hover:bg-[#18171d] focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.985]"
+    >
+      <div className="relative aspect-[16/10] overflow-hidden rounded-[15px]" style={{ backgroundColor: config.bg }}>
+        <KinetixShader frag={anim.frag} values={values} className="absolute inset-0" />
+        {isNew(anim) && (
+          <span className="absolute left-3 top-3 rounded-[7px] bg-[#3a2a6e]/90 px-2 py-[3px] text-[11px] font-semibold uppercase tracking-[0.12em] text-[#cbbaff] backdrop-blur-sm">
+            New
+          </span>
+        )}
+      </div>
+      <div className="px-2.5 pb-3 pt-4">
+        <h2 className="text-[18px] font-semibold tracking-[-0.01em] text-white">{anim.name}</h2>
+        <p className="mt-1.5 text-[12px] font-medium uppercase tracking-[0.14em] text-zinc-400 transition-colors group-hover:text-zinc-300">
+          {anim.category}
+        </p>
+      </div>
+    </Link>
+  );
+}

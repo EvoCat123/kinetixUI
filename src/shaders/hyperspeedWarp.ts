@@ -6,6 +6,7 @@ import { withPrelude } from "./prelude";
  * moving the pointer fast stretches the streaks like a jump to light speed.
  *
  * u_p.x = density, u_p.y = streak width, u_p.z = glow
+ * u_c1 = trail, u_c2 = streak, u_c3 = core, u_c4 = stars
  */
 export const HYPERSPEED_WARP_FRAG = withPrelude(`
 void main() {
@@ -70,7 +71,7 @@ void main() {
     float sz = (0.6 + 1.2 * r) * (0.7 + 0.6 * kxHash(gi + 3.3));
     float star = exp(-dot(dp, dp) / (sz * sz));
     star *= step(0.55, kxHash(gi + 9.1 + fk)) * smoothstep(0.03, 0.2, r);
-    light += mix(u_c3, u_c2, fk * 0.5) * star * 0.9;
+    light += u_c4 * star * (0.9 - fk * 0.2);
   }
 
   // Glowing core.

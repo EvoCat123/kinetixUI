@@ -17,7 +17,8 @@ type KxGL = WebGLRenderingContext | WebGL2RenderingContext;
 /** What the canvas reads from props. */
 interface KxValues {
   bg: string;
-  colors: [string, string, string];
+  /** The shader's colours, read as u_c1, u_c2, … (up to KX_COLORS). Missing ones repeat the last. */
+  colors: string[];
   speed: number;
   /** The animation's own three controls, in the order its shader reads them. */
   params: [number, number, number];
@@ -38,9 +39,8 @@ interface KxFrame {
   mouseVel: number;
   trail: Float32Array;
   bg: KxRGB;
-  c1: KxRGB;
-  c2: KxRGB;
-  c3: KxRGB;
+  /** u_c1 … u_c4 */
+  colors: KxRGB[];
   params: [number, number, number];
   grain: number;
   fade: number;
@@ -53,6 +53,8 @@ interface KxProgram {
 
 /** Pointer positions kept for trails and ripples (the newest is the pointer itself). */
 const KX_TRAIL = 12;
+/** Colours a shader can read after the background: u_c1 … u_c4. */
+const KX_COLORS = 4;
 /** How often a trail point is laid down, in ms. */
 const KX_TRAIL_STEP = 80;
 const KX_VERT = "attribute vec2 a_pos;\nvoid main() {\n  gl_Position = vec4(a_pos, 0.0, 1.0);\n}\n";
@@ -69,6 +71,11 @@ function kxHexToRgb(hex: string): KxRGB {
   const n = parseInt(full, 16);
   if (Number.isNaN(n)) return [0.5, 0.5, 0.5];
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** Colour slot i, repeating the last colour when fewer were given. */
+function kxColorAt(colors: string[], i: number): string {
+  return colors[Math.min(i, colors.length - 1)] ?? "#000000";
 }
 
 /** Compiles a fragment shader into something that can draw one frame. Works on WebGL1 and WebGL2. */
@@ -122,9 +129,7 @@ function kxCreateProgram(gl: KxGL, frag: string): KxProgram | null {
     mouseVel: u("u_mouseVel"),
     trail: u("u_trail"),
     bg: u("u_bg"),
-    c1: u("u_c1"),
-    c2: u("u_c2"),
-    c3: u("u_c3"),
+    colors: Array.from({ length: KX_COLORS }, (_, i) => u(`u_c${i + 1}`)),
     p: u("u_p"),
     grain: u("u_grain"),
     fade: u("u_fade"),
@@ -145,9 +150,8 @@ function kxCreateProgram(gl: KxGL, frag: string): KxProgram | null {
       gl.uniform1f(loc.mouseVel, f.mouseVel);
       gl.uniform3fv(loc.trail, f.trail);
       gl.uniform3f(loc.bg, f.bg[0], f.bg[1], f.bg[2]);
-      gl.uniform3f(loc.c1, f.c1[0], f.c1[1], f.c1[2]);
-      gl.uniform3f(loc.c2, f.c2[0], f.c2[1], f.c2[2]);
-      gl.uniform3f(loc.c3, f.c3[0], f.c3[1], f.c3[2]);
+      // A shader that doesn't use a colour has no location for it; setting null is a no-op.
+      f.colors.forEach((c, i) => gl.uniform3f(loc.colors[i] ?? null, c[0], c[1], c[2]));
       gl.uniform3f(loc.p, f.params[0], f.params[1], f.params[2]);
       gl.uniform1f(loc.grain, f.grain);
       gl.uniform1f(loc.fade, f.fade);
@@ -194,9 +198,7 @@ function useKinetixShader(frag: string, values: KxValues) {
     const v0 = valuesRef.current;
     const cur = {
       bg: kxHexToRgb(v0.bg),
-      c1: kxHexToRgb(v0.colors[0]),
-      c2: kxHexToRgb(v0.colors[1]),
-      c3: kxHexToRgb(v0.colors[2]),
+      colors: Array.from({ length: KX_COLORS }, (_, i) => kxHexToRgb(kxColorAt(v0.colors, i))),
       params: [v0.params[0], v0.params[1], v0.params[2]] as [number, number, number],
       speed: v0.speed,
       mouse: v0.mouse,
@@ -310,9 +312,7 @@ function useKinetixShader(frag: string, values: KxValues) {
         c[2] += (t[2] - c[2]) * ease;
       };
       mixRgb(cur.bg, v.bg);
-      mixRgb(cur.c1, v.colors[0]);
-      mixRgb(cur.c2, v.colors[1]);
-      mixRgb(cur.c3, v.colors[2]);
+      cur.colors.forEach((c, i) => mixRgb(c, kxColorAt(v.colors, i)));
       for (let i = 0; i < 3; i++) cur.params[i] += (v.params[i] - cur.params[i]) * ease;
       cur.speed += (v.speed - cur.speed) * ease;
       cur.mouse += (v.mouse - cur.mouse) * ease;
@@ -384,9 +384,7 @@ function useKinetixShader(frag: string, values: KxValues) {
         mouseVel: Math.min(velocity, 4),
         trail,
         bg: cur.bg,
-        c1: cur.c1,
-        c2: cur.c2,
-        c3: cur.c3,
+        colors: cur.colors,
         params: cur.params,
         grain: Math.max(0, cur.grain),
         fade,
@@ -414,5 +412,5 @@ function useKinetixShader(frag: string, values: KxValues) {
 }
 // kinetix:runtime:end
 
-export { KX_TRAIL, kxCreateProgram, kxHexToRgb, useKinetixShader };
+export { KX_COLORS, KX_TRAIL, kxCreateProgram, kxHexToRgb, useKinetixShader };
 export type { KxFrame, KxGL, KxProgram, KxRGB, KxValues };

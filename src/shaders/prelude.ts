@@ -4,6 +4,10 @@
  *
  * u_trail holds the last 12 pointer positions (xy in 0..1, y up) with their age in z (0 = now, 1 = gone).
  * Keep its length equal to KX_TRAIL in src/lib/shaderRuntime.ts.
+ *
+ * u_c1 … u_c4 are the animation's colours, in the order of its colour labels (after the background). A shader that
+ * draws with fewer can ignore the rest. Every colour a shader draws with should come from one of these, so it can be
+ * changed on the site.
  */
 export const PRELUDE = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -22,6 +26,7 @@ uniform vec3 u_bg;
 uniform vec3 u_c1;
 uniform vec3 u_c2;
 uniform vec3 u_c3;
+uniform vec3 u_c4;
 uniform vec3 u_p;
 uniform float u_grain;
 uniform float u_fade;

@@ -38,9 +38,10 @@ export function decodeShareState(search: string): { anim: AnimationDef; config: 
 
   const bg = q.get("bg");
   if (bg && HEX.test(bg)) config.bg = `#${bg.toLowerCase()}`;
+  // Links made before an animation gained extra colours carry only three; the rest keep the preset's.
   const colors = (q.get("c") ?? "").split("-");
-  if (colors.length === 3 && colors.every((c) => HEX.test(c))) {
-    config.colors = colors.map((c) => `#${c.toLowerCase()}`) as [string, string, string];
+  if (colors.length >= 3 && colors.length <= config.colors.length && colors.every((c) => HEX.test(c))) {
+    colors.forEach((c, i) => (config.colors[i] = `#${c.toLowerCase()}`));
   }
 
   const num = (key: string, range: { min: number; max: number; step: number }, fallback: number) => {
