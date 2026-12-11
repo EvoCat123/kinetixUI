@@ -3,7 +3,7 @@
 /**
  * LouvreBlinds — Window slats that tilt open in a wave, laying stripes of sunlight over the card behind.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/shutter-card/
+ * https://evocat123.github.io/kinetixUI/components/#shutter-card
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

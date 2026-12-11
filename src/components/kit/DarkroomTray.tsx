@@ -3,7 +3,7 @@
 /**
  * DarkroomTray — A black-and-white print rising out of white paper in a developer tray under a red safelight.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/polaroid-develop/
+ * https://evocat123.github.io/kinetixUI/components/#polaroid-develop
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

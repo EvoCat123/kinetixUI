@@ -3,7 +3,7 @@
 /**
  * ApertureIris — Eight metal aperture blades that spiral open over a photo card; click to take a shot.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/shutter-card/
+ * https://evocat123.github.io/kinetixUI/components/#shutter-card
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

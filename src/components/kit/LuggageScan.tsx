@@ -3,7 +3,7 @@
 /**
  * LuggageScan — A suitcase rolling along an airport belt; the lens shows what's packed inside in scanner colours.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/x-ray-lens/
+ * https://evocat123.github.io/kinetixUI/components/#x-ray-lens
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

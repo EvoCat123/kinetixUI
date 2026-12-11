@@ -3,7 +3,7 @@
 /**
  * ComicBalloons — Speech balloons popping onto a halftone comic panel, lettered in as they're said.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/bubble-chat/
+ * https://evocat123.github.io/kinetixUI/components/#bubble-chat
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

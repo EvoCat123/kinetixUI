@@ -3,7 +3,7 @@
 /**
  * FridgePoetry — Word magnets on a fridge door that tilt as you drag them and nudge each other aside.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/magnet-board/
+ * https://evocat123.github.io/kinetixUI/components/#magnet-board
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
@@ -28,8 +29,8 @@ import { AnimationGallery, isPlainClick } from "@/components/studio/AnimationGal
 import { ColorPicker } from "@/components/studio/ColorPicker";
 import { SliderCell, ToggleCell } from "@/components/studio/ControlCells";
 import { SearchField } from "@/components/studio/SearchField";
-import { animationIdFromPath, animationsPath } from "@/lib/animationRoutes";
-import { animationCategories, inCategory, searchAnimations } from "@/lib/animationSearch";
+import { animationIdFromPath, animationsPath, isOldGalleryPath } from "@/lib/animationRoutes";
+import { searchAnimations } from "@/lib/animationSearch";
 import {
   ANIMATIONS,
   ANIMATION_MAP,
@@ -45,12 +46,14 @@ import { textOn } from "@/lib/color";
 import { copyText } from "@/lib/copyText";
 import { useEdgeGlow } from "@/lib/edgeGlow";
 import { readFavorites, writeFavorites } from "@/lib/favorites";
+import { KIT_DEMOS, KIT_SEARCH_ITEMS, KIT_SECTIONS } from "@/lib/kit";
 import { exitNativeFullscreen, fullscreenElement, requestNativeFullscreen } from "@/lib/fullscreen";
 import { DEFAULT_HOME_ACCENT, onHomeAccentChange, readHomeAccent } from "@/lib/homeAccent";
 import { stillValues } from "@/lib/hoverPlay";
 import { buildAiPrompt, buildShaderComponent, buildShaderUsage } from "@/lib/shaderExport";
 import { decodeShareState, encodeShareState } from "@/lib/shareState";
 import { THEME_MAP, WAVE_THEMES, type ThemeId } from "@/lib/themes";
+import { useOnScreen } from "@/lib/useOnScreen";
 
 /** The purple-tinted near-black of the sidebars and cards, and the faint purple of their edges. */
 const SURFACE = "bg-[#18141d]";
@@ -61,8 +64,14 @@ type CodeTab = "component" | "usage";
 /** "native": the browser's full screen. "overlay": the page's own, where the browser's isn't allowed. */
 type FullscreenMode = "off" | "native" | "overlay";
 
-/** The gallery's shelves, in order: Backgrounds, Nature, Space, … */
-const CATEGORIES = animationCategories(ANIMATIONS);
+/** The interactive components, loaded in their own chunk so an animation's editor doesn't wait for them. */
+const KitGallery = dynamic(() => import("@/components/KitGallery").then((m) => m.KitGallery));
+
+/** The filter pills after "All": the animations, then each kind of interactive component. */
+const ANIMATIONS_PILL = "Animations";
+const CATEGORIES = [ANIMATIONS_PILL, ...KIT_SECTIONS.map((s) => s.title)];
+/** Everything in the gallery: the animations and the interactive components. */
+const TOTAL = ANIMATIONS.length + KIT_DEMOS.length;
 
 /**
  * Below 1024px the stage and its actions stick to the top of the screen. Whatever scrolls into view under them
@@ -76,8 +85,8 @@ const initialConfigs = () =>
   Object.fromEntries(ANIMATIONS.map((a) => [a.id, defaultConfig(a)])) as Record<string, ShaderConfig>;
 
 /**
- * The Animations section: a gallery of every animation (/animations/) and the editor for one
- * (/animations/<id>/). Both live in the section's layout, so switching between them keeps what was tuned and the
+ * The Components section: a gallery of every animation and interactive component (/components/) and the editor for
+ * one animation (/animations/<id>/). Both live in the section's layout, so switching between them keeps what was tuned and the
  * live canvases stay put. The URL is changed with history.pushState, which Next.js passes on to usePathname.
  */
 export function AnimationStudio() {
@@ -108,23 +117,38 @@ export function AnimationStudio() {
   const exitFullscreenRef = useRef<HTMLButtonElement | null>(null);
   const wasFullscreen = useRef(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const animGridRef = useRef<HTMLDivElement | null>(null);
+  // The animation cards draw only while their grid is near the screen, leaving WebGL canvases for the
+  // interactive components below it. While an animation is open they stay, so going back is instant.
+  const animsNear = useOnScreen(animGridRef, "600px 0px");
 
   const anim = ANIMATION_MAP[activeId];
   const cfg = configs[activeId];
   const values = useMemo(() => toShaderValues(anim, cfg), [anim, cfg]);
   // While an animation is open its stage always plays, pointer on it or not. Behind the gallery it holds still.
   const stageValues = useMemo(() => (inStudio ? values : stillValues(values)), [inStudio, values]);
-  // The search and the category pills narrow the same list: the gallery's cards and the sidebar's.
+  // The search and the pills narrow the same lists: the gallery's cards and the sidebar's, animations and
+  // interactive components alike.
   const searched = useMemo(() => searchAnimations(ANIMATIONS, query), [query]);
-  const results = useMemo(() => inCategory(searched, category), [searched, category]);
+  const searchedKit = useMemo(() => searchAnimations(KIT_SEARCH_ITEMS, query), [query]);
+  const results = useMemo(
+    () => (category === null || category === ANIMATIONS_PILL ? searched : []),
+    [searched, category]
+  );
+  const kitResults = useMemo(
+    () => (category === null ? searchedKit : searchedKit.filter((k) => k.category === category)),
+    [searchedKit, category]
+  );
   const resultIds = useMemo(() => new Set(results.map((a) => a.id)), [results]);
+  const kitIds = useMemo(() => new Set(kitResults.map((k) => k.id)), [kitResults]);
+  const shownCount = results.length + kitResults.length;
   const filtering = query.trim() !== "" || category !== null;
-  /** How many of the search's matches sit on each shelf, for the pills. */
+  /** How many of the search's matches each pill holds. */
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const a of searched) counts[a.category] = (counts[a.category] ?? 0) + 1;
+    const counts: Record<string, number> = { [ANIMATIONS_PILL]: searched.length };
+    for (const k of searchedKit) counts[k.category] = (counts[k.category] ?? 0) + 1;
     return counts;
-  }, [searched]);
+  }, [searched, searchedKit]);
   const noMatch = `Nothing ${category ? `in ${category} ` : ""}matches${query.trim() ? ` “${query.trim()}”` : ""}.`;
   const showAll = () => {
     setQuery("");
@@ -157,7 +181,7 @@ export function AnimationStudio() {
   }, [routeId]);
 
   useEffect(() => {
-    document.title = inStudio ? `${anim.name} — kinetixUI` : "Animations — kinetixUI";
+    document.title = inStudio ? `${anim.name} — kinetixUI` : "Components — kinetixUI";
   }, [inStudio, anim.name]);
 
   // Open a shared look from the URL, and load hearts saved in this browser.
@@ -169,6 +193,10 @@ export function AnimationStudio() {
       if (animationIdFromPath(window.location.pathname) !== shared.anim.id) {
         router.replace(`/animations/${shared.anim.id}/${window.location.search}`, { scroll: false });
       }
+    } else if (isOldGalleryPath(window.location.pathname)) {
+      // The gallery used to be /animations/: show its new address.
+      const { pathname, search, hash } = window.location;
+      window.history.replaceState(null, "", `${animationsPath(null, pathname)}${search}${hash}`);
     }
     setFavorites(readFavorites());
     return () => clearTimeout(copyTimer.current);
@@ -257,6 +285,23 @@ export function AnimationStudio() {
   const backToGallery = () => {
     go(null, "push");
     window.scrollTo({ top: 0 });
+  };
+
+  /** Scrolls the gallery to an interactive component, coming back from an animation first if one is open. */
+  const showKit = (id: string) => {
+    if (inStudio) go(null, "push");
+    if (window.location.hash !== `#${id}`) window.history.replaceState(null, "", `#${id}`);
+    // After the gallery has been shown again.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView()));
+  };
+
+  /** Enter in a search box: open the first match, whichever kind it is. */
+  const openFirst = () => {
+    if (results[0]) {
+      if (!(inStudio && results[0].id === activeId)) open(results[0].id);
+    } else if (kitResults[0]) {
+      showKit(kitResults[0].id);
+    }
   };
 
   const step = (dir: 1 | -1) => {
@@ -373,16 +418,16 @@ export function AnimationStudio() {
         }}
       />
 
-      <SiteHeader current="animations" accent={accent} wide />
+      <SiteHeader current="components" accent={accent} wide />
 
       {/*
-        Wide screens (1280px and up): the list of animations, with its search, on the left of both the gallery
+        Wide screens (1280px and up): the list of everything, with its search, on the left of both the gallery
         and the editor, so it stays put while moving between them. Narrower screens: no sidebar.
       */}
       <main className={`relative ${fullscreen === "overlay" ? "z-[60]" : "z-10"} xl:grid xl:min-h-[calc(100svh-76px)] xl:grid-cols-[264px_minmax(0,1fr)]`}>
-        {/* Left: search and every animation */}
+        {/* Left: search, every animation and every interactive component */}
         <aside
-          aria-label="All animations"
+          aria-label="All components"
           className={`relative hidden border-t ${EDGE} ${SURFACE} xl:block`}
         >
           <div className="sticky top-0 flex max-h-svh flex-col overflow-y-auto px-4 pb-8 pt-4">
@@ -390,14 +435,12 @@ export function AnimationStudio() {
               inputRef={searchRef}
               value={query}
               onChange={setQuery}
-              onSubmit={() => {
-                if (results[0] && !(inStudio && results[0].id === activeId)) open(results[0].id);
-              }}
-              placeholder={`Filter ${ANIMATIONS.length} animations…`}
+              onSubmit={openFirst}
+              placeholder={`Filter ${TOTAL} components…`}
             />
 
             <Link
-              href="/animations/"
+              href="/components/"
               prefetch={false}
               aria-current={inStudio ? undefined : "page"}
               onClick={(e) => {
@@ -411,13 +454,13 @@ export function AnimationStudio() {
             >
               {!inStudio && <SidebarHighlight />}
               <LayoutGrid className="relative h-4 w-4" />
-              <span className="relative">{inStudio ? "All animations" : "Viewing all animations"}</span>
+              <span className="relative">{inStudio ? "All components" : "Viewing all components"}</span>
             </Link>
 
             <div className="mt-4 flex items-center justify-between px-2.5 pb-2">
               <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">Available</span>
               <span className="font-mono text-[11px] text-zinc-600">
-                {filtering ? `${results.length}/${ANIMATIONS.length}` : ANIMATIONS.length}
+                {filtering ? `${shownCount}/${TOTAL}` : TOTAL}
               </span>
             </div>
 
@@ -450,7 +493,33 @@ export function AnimationStudio() {
               })}
             </ul>
 
-            {results.length === 0 && (
+            {kitResults.length > 0 && (
+              <>
+                <p className="mt-4 px-2.5 pb-2 text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
+                  Interactive
+                </p>
+                <ul className="space-y-0.5">
+                  {kitResults.map((k) => (
+                    <li key={k.id}>
+                      <a
+                        href={`#${k.id}`}
+                        onClick={(e) => {
+                          if (!isPlainClick(e)) return;
+                          e.preventDefault();
+                          showKit(k.id);
+                        }}
+                        className="relative flex h-10 items-center gap-3 rounded-xl px-3 text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-white active:scale-[0.98]"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{k.name}</span>
+                        <span className="shrink-0 text-[11px] text-zinc-600">{k.category}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {shownCount === 0 && (
               <p className="px-2.5 py-5 text-[12.5px] leading-relaxed text-zinc-500">
                 {noMatch}{" "}
                 <button
@@ -474,15 +543,17 @@ export function AnimationStudio() {
                 <div>
                   <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
                     <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">New</span>
-                    <span>{ANIMATIONS.length} GPU shaders · live tuning</span>
+                    <span>
+                      {ANIMATIONS.length} GPU animations · {KIT_DEMOS.length} interactive
+                    </span>
                   </div>
                   <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[46px]">
-                    Animations
+                    Components
                   </h1>
                 </div>
                 <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
-                  Hover a card to play it. Open one to shape every colour and its motion, then copy a component that
-                  works the moment you paste it.
+                  Hover an animation to play it, or open it to shape every colour and its motion. The interactive ones
+                  work right here. Copy any of them; each works the moment you paste it.
                 </p>
               </div>
 
@@ -493,19 +564,17 @@ export function AnimationStudio() {
                     inputRef={gallerySearchRef}
                     value={query}
                     onChange={setQuery}
-                    onSubmit={() => {
-                      if (results[0]) open(results[0].id);
-                    }}
-                    placeholder={`Filter ${ANIMATIONS.length} animations…`}
+                    onSubmit={openFirst}
+                    placeholder={`Filter ${TOTAL} components…`}
                     size="md"
                   />
                 </div>
                 <p aria-live="polite" className="hidden shrink-0 font-mono text-[12px] text-zinc-500 sm:block">
-                  {filtering ? `${results.length} of ${ANIMATIONS.length}` : ""}
+                  {filtering ? `${shownCount} of ${TOTAL}` : ""}
                 </p>
               </div>
 
-              {/* Category pills: narrow the cards to one shelf, together with the search. */}
+              {/* Pills: narrow the cards to the animations or one kind of component, together with the search. */}
               <div
                 role="group"
                 aria-label="Filter by category"
@@ -513,7 +582,7 @@ export function AnimationStudio() {
               >
                 {[null, ...CATEGORIES].map((c) => {
                   const on = category === c;
-                  const count = c === null ? searched.length : (categoryCounts[c] ?? 0);
+                  const count = c === null ? searched.length + searchedKit.length : (categoryCounts[c] ?? 0);
                   return (
                     <button
                       key={c ?? "all"}
@@ -534,13 +603,28 @@ export function AnimationStudio() {
               </div>
 
               <div className="mt-5">
-                <AnimationGallery animations={ANIMATIONS} visible={resultIds} configs={configs} onOpen={open} />
-                {results.length === 0 && (
+                <div ref={animGridRef} hidden={results.length === 0}>
+                  <h2 className="text-[24px] font-semibold tracking-[-0.025em] text-white sm:text-[28px]">Animations</h2>
+                  <p className="mb-5 mt-1.5 max-w-xl text-[14px] leading-relaxed text-zinc-400">
+                    Live GPU shaders. Hover one to play it, or open it to tune it.
+                  </p>
+                  <AnimationGallery
+                    animations={ANIMATIONS}
+                    visible={resultIds}
+                    configs={configs}
+                    onOpen={open}
+                    live={animsNear || inStudio}
+                  />
+                </div>
+                <div className={results.length > 0 && kitResults.length > 0 ? "mt-14 sm:mt-16" : ""}>
+                  <KitGallery visible={kitIds} accent={homeAccent} />
+                </div>
+                {shownCount === 0 && (
                   <div className={`rounded-[22px] border border-dashed ${EDGE} px-6 py-16 text-center`}>
                     <p className="text-[15px] text-zinc-300">{noMatch}</p>
                     <p className="mt-1.5 text-[13px] text-zinc-500">
                       {category
-                        ? "Try another category, or search all of them."
+                        ? "Try another filter, or search all of them."
                         : "Try a name, a mood or a category, like “nature” or “neon”."}{" "}
                       <button
                         type="button"
@@ -575,7 +659,7 @@ export function AnimationStudio() {
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                       <Link
-                        href="/animations/"
+                        href="/components/"
                         prefetch={false}
                         onClick={(e) => {
                           if (!isPlainClick(e)) return;
@@ -585,7 +669,7 @@ export function AnimationStudio() {
                         className="-ml-1.5 mb-3 inline-flex h-8 items-center gap-1 rounded-lg pl-1 pr-2.5 text-[12.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white active:scale-[0.97] xl:hidden"
                       >
                         <ChevronLeft className="h-4 w-4" />
-                        All animations
+                        All components
                       </Link>
                       <div className="mb-2 flex items-center gap-2">
                         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">
@@ -1024,7 +1108,7 @@ export function AnimationStudio() {
   );
 }
 
-/** The sidebar's "you are here" pill. It slides between "All animations" and the open animation. */
+/** The sidebar's "you are here" pill. It slides between "All components" and the open animation. */
 function SidebarHighlight() {
   return (
     <motion.span

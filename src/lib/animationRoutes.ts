@@ -7,11 +7,17 @@ export function animationIdFromPath(pathname: string): string | null {
 }
 
 /**
- * The gallery's path (id null) or one animation's, keeping whatever the site is served under (GitHub Pages puts it
- * under /kinetixUI). `currentPath` is the page's current path, which tells us that prefix.
+ * The gallery's path (/components/, id null) or one animation's (/animations/<id>/), keeping whatever the site is
+ * served under (GitHub Pages puts it under /kinetixUI). `currentPath` is the page's current path, which tells us
+ * that prefix.
  */
 export function animationsPath(id: string | null, currentPath: string): string {
-  const i = currentPath.indexOf("/animations");
-  const base = i > 0 ? currentPath.slice(0, i) : "";
-  return `${base}/animations/${id ? `${id}/` : ""}`;
+  const m = currentPath.match(/^(.*?)\/(?:animations|components)(?:\/|$)/);
+  const base = m ? m[1] : "";
+  return id ? `${base}/animations/${id}/` : `${base}/components/`;
+}
+
+/** The gallery's old address (/animations/), which now shows the same gallery as /components/. */
+export function isOldGalleryPath(pathname: string): boolean {
+  return /\/animations\/?$/.test(pathname);
 }

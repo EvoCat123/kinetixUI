@@ -15,13 +15,13 @@ interface SearchFieldProps {
 }
 
 /**
- * The box for searching the animations. Escape clears it (a second Escape leaves it), the cross clears it too, and
+ * The box for searching the gallery. Escape clears it (a second Escape leaves it), the cross clears it too, and
  * while it's empty a "/" hint shows the key that jumps to it.
  */
 export function SearchField({ value, onChange, onSubmit, inputRef, placeholder, size = "sm" }: SearchFieldProps) {
   return (
     <label className="relative block">
-      <span className="sr-only">Search animations</span>
+      <span className="sr-only">Search components</span>
       <Search
         className={`pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500 ${size === "md" ? "left-3.5" : "left-3"}`}
       />

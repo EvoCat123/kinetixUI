@@ -3,7 +3,7 @@
 /**
  * HoloCoupon — A coupon behind a holographic sticker whose rainbow follows the pointer; scratch it off, then click the code to copy it.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/scratch-card/
+ * https://evocat123.github.io/kinetixUI/components/#scratch-card
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

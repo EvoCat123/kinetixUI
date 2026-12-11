@@ -3,7 +3,7 @@
 /**
  * ReelToReel — An open-reel recorder with big turning reels, tape over the heads and swinging needle meters.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/tape-deck/
+ * https://evocat123.github.io/kinetixUI/components/#tape-deck
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";

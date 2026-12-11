@@ -3,7 +3,7 @@
 /**
  * TideClock — A live desktop wallpaper over the sea that follows the time of day, dawn to stars.
  * By kinetixUI. Needs only React. It fills its parent, so give the parent a width and a height.
- * https://evocat123.github.io/kinetixUI/wallpapers/
+ * https://evocat123.github.io/kinetixUI/components/#wallpapers
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
