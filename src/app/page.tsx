@@ -137,7 +137,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#09090B] text-zinc-100">
+    <div className="relative min-h-screen bg-[#120F16] text-zinc-100">
       {/* Subtle top-right micro dot-matrix texture */}
       <div
         className="pointer-events-none fixed right-0 top-0 h-[420px] w-[520px] kinetix-dots opacity-45"
@@ -150,8 +150,8 @@ export default function HomePage() {
       <SiteHeader current="home" accent={colors[1]} onTune={focusTuner} />
 
       {/* Main Editorial Hero */}
-      <main className="relative z-10 mx-auto max-w-[1220px] px-5 pb-16 pt-6 sm:px-8 sm:pt-10">
-        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+      <main className="relative z-10 pb-16 pt-6 sm:pt-10">
+        <div className="mx-auto flex max-w-[1220px] flex-col justify-between gap-6 px-5 sm:px-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
               <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">Live</span>
@@ -192,8 +192,8 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* Centerpiece Live WebGL Showcase Frame */}
-        <div className="relative mt-9 overflow-hidden rounded-[22px] border border-white/[0.09] bg-[#0B0B0F] shadow-[0_30px_110px_rgba(0,0,0,0.85)]">
+        {/* Centerpiece Live WebGL Showcase Frame: runs edge to edge; the cards inside stay in line with the headline */}
+        <div className="relative mt-9 overflow-hidden border-y border-white/[0.09] bg-[#0B0B0F]">
           <GradientWaves
             bg={bg}
             colors={colors}
@@ -205,7 +205,7 @@ export default function HomePage() {
           />
 
           {/* Floating Frosted Glass Workspace Grid */}
-          <div className="relative z-10 grid min-h-[540px] grid-cols-1 items-start gap-5 p-5 sm:p-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center lg:gap-7 lg:p-11">
+          <div className="relative z-10 mx-auto grid min-h-[540px] max-w-[1220px] grid-cols-1 items-start gap-5 p-5 sm:p-8 lg:grid-cols-[1.18fr_0.82fr] lg:items-center lg:gap-7 lg:px-8 lg:py-11">
             {/* Left Floating Card: code with two tabs */}
             <motion.div
               initial={{ opacity: 0, y: 14 }}
