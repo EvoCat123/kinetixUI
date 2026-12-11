@@ -156,8 +156,7 @@ export default function HomePage() {
             </div>
 
             <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.035em] text-white sm:text-[56px]">
-              Custom animations for
-              <br />
+              Custom animations for <br className="hidden sm:block" />
               projects people remember.
             </h1>
 
