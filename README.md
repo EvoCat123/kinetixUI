@@ -7,20 +7,27 @@ component that works the moment you paste it.
 
 ## Features
 
-- **Gradient Waves studio**: a lit, moving WebGL wave backdrop with 5 presets: Aurora, Ocean, Halos, Penitentes and
-  Obsidian.
+- **Gradient Waves studio**: a lit, moving WebGL wave backdrop with 6 presets: Aurora, Ocean, Halos, Penitentes,
+  Obsidian and Sakura.
 - **Always-open tuner**: four colours (base, deep, mid, crest) plus amplitude, swell, light angle and speed, all live.
 - **Working code export**:
   - `GradientWaves.tsx` is the whole component, with your tuned values baked in. It needs only React.
   - `Hero.tsx` shows how to place it on a page.
   - Copy works even where the browser blocks the clipboard API.
-- **Animations page** (`/animations/`): a gallery of cards, three across (**Liquid Chrome**, **Neon
-  Topography** and **Hyperspeed Warp**), each with its own maths. Each card holds still until the pointer is on it
-  (phones and tablets, which can't hover, always play). Opening a card goes to that animation's editor
+- **Animations page** (`/animations/`): a gallery of 12 cards, three across, each with its own maths:
+  - Backgrounds: **Liquid Chrome**, **Neon Topography**, **Hyperspeed Warp**
+  - Nature: **Cherry Blossom** (petals on the wind, cursor stirs a gust), **Mountain Mist** (parallax ridges and
+    fog), **Northern Lights** (aurora over a lake), **Firefly Forest** (fireflies drift toward the cursor)
+  - Space: **Event Horizon** (a black hole whose gravity bends each light ray)
+  - Weather: **Rain on Glass** (drops that act as lenses; the cursor wipes the glass)
+  - Retro: **Sunset Grid**; Patterns: **Halftone Pulse**; Fractals: **Julia Bloom**
+
+  Each card holds still until the pointer is on it (phones and tablets, which can't hover, always play), and a still
+  card does no drawing at all. Opening a card goes to that animation's editor
   (`/animations/<id>/`), where it always plays: on wide screens a left sidebar to search and switch animations
   (press `/` to search), and the stage with previous/next arrows. Under the stage: every colour the animation draws with (Base, Shadow, Body…);
   clicking one opens a picker for it (saturation/brightness square, hue bar, eyedropper where the browser has one,
-  Hex/RGB/HSL field with copy), and clicking it again or pressing Escape closes it. Below that, the five presets and
+  Hex/RGB/HSL field with copy), and clicking it again or pressing Escape closes it. Below that, the six presets and
   the motion controls, mouse strength, grain, auto cursor and pause, side by side. Every change eases in; every
   shader follows the pointer and adds anti-banding grain.
   - **Lit edges**: the sidebars and cards sit on a purple-tinted near-black (`#120f16`). Hovering near an edge puts a
@@ -64,7 +71,8 @@ The live preview and the copied file come from the same source, `src/components/
 `kinetix:defaults` markers. A test fails if the generated copy ever goes stale.
 
 The Animations page works the same way. `src/lib/shaderRuntime.ts` holds the drawing code every shader shares
-(WebGL1/2 setup, easing, pointer trail, auto cursor, off-screen pause, resolution that drops when frames run slow).
+(WebGL1/2 setup, easing, pointer trail, auto cursor, off-screen pause, resolution that drops when frames run slow, no
+redraw while nothing on the canvas changes, and the GPU context handed back as soon as the canvas goes away).
 The part between its `kinetix:runtime` markers is pasted into each copied component by `src/lib/shaderExport.ts`,
 and a test type-checks every copied component as if it were pasted into a fresh React project.
 

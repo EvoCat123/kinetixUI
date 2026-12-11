@@ -3,7 +3,8 @@ export type ThemeId =
   | "ocean"
   | "halos"
   | "penitentes"
-  | "obsidian";
+  | "obsidian"
+  | "sakura";
 
 export interface WaveTheme {
   id: ThemeId;
@@ -68,6 +69,16 @@ export const WAVE_THEMES: WaveTheme[] = [
     swell: 30,
     lightAngle: 72,
     speed: 0.16,
+  },
+  {
+    id: "sakura",
+    name: "Sakura",
+    bg: "#13080f",
+    colors: ["#9d174d", "#f472b6", "#fce7f3"],
+    amplitude: 2.8,
+    swell: 36,
+    lightAngle: 56,
+    speed: 0.2,
   },
 ];
 

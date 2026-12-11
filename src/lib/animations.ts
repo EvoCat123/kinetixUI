@@ -1,8 +1,17 @@
 import type { KxValues } from "@/lib/shaderRuntime";
 import { THEME_MAP, type ThemeId, type WaveTheme } from "@/lib/themes";
+import { CHERRY_BLOSSOM_FRAG } from "@/shaders/cherryBlossom";
+import { EVENT_HORIZON_FRAG } from "@/shaders/eventHorizon";
+import { FIREFLY_FOREST_FRAG } from "@/shaders/fireflyForest";
+import { HALFTONE_PULSE_FRAG } from "@/shaders/halftonePulse";
 import { HYPERSPEED_WARP_FRAG } from "@/shaders/hyperspeedWarp";
+import { JULIA_BLOOM_FRAG } from "@/shaders/juliaBloom";
 import { LIQUID_CHROME_FRAG } from "@/shaders/liquidChrome";
+import { MOUNTAIN_MIST_FRAG } from "@/shaders/mountainMist";
 import { NEON_TOPOGRAPHY_FRAG } from "@/shaders/neonTopography";
+import { NORTHERN_LIGHTS_FRAG } from "@/shaders/northernLights";
+import { RAIN_ON_GLASS_FRAG } from "@/shaders/rainOnGlass";
+import { SUNSET_GRID_FRAG } from "@/shaders/sunsetGrid";
 
 /** Where a control's value goes: the clock speed, or one of the three `u_p` slots the shader reads. */
 export type ParamSlot = "speed" | 0 | 1 | 2;
@@ -140,12 +149,187 @@ const BATCH_1: AnimationDef[] = [
   },
 ];
 
+const BATCH_2: AnimationDef[] = [
+  {
+    id: "cherry-blossom",
+    name: "Cherry Blossom",
+    componentName: "CherryBlossom",
+    tagline: "Sakura petals on the wind",
+    description:
+      "A moonlit flowering branch with sakura petals spinning and flipping as they fall in three depths, swirled by a gust that follows the cursor.",
+    category: "Nature",
+    batch: 2,
+    defaultTheme: "sakura",
+    colorLabels: ["Sky", "Bark", "Petals", "Light"],
+    params: [
+      { key: "petals", label: "Petals", min: 0, max: 1, step: 0.01, default: 0.6, slot: 0, doc: "How many petals are falling" },
+      { key: "wind", label: "Wind", min: 0, max: 2, step: 0.05, default: 0.8, slot: 1, doc: "How hard the petals blow sideways" },
+      speed(0.6),
+      { key: "glow", label: "Glow", min: 0, max: 2, step: 0.05, default: 1, slot: 2, doc: "Moonlight and bokeh glow" },
+    ],
+    frag: CHERRY_BLOSSOM_FRAG,
+  },
+  {
+    id: "event-horizon",
+    name: "Event Horizon",
+    componentName: "EventHorizon",
+    tagline: "Black hole bending light",
+    description:
+      "A black hole with a spinning accretion disk, traced ray by ray as gravity bends the light, so the far side of the disk wraps over and under the hole. The cursor orbits the camera.",
+    category: "Space",
+    batch: 2,
+    defaultTheme: "halos",
+    colorLabels: ["Space", "Outer", "Disk", "Hot", "Stars"],
+    extraColors: (t) => [t.colors[2]],
+    params: [
+      { key: "diskSize", label: "Disk Size", min: 0, max: 1, step: 0.01, default: 0.6, slot: 0, doc: "How far the disk reaches" },
+      { key: "tilt", label: "Tilt", min: 0, max: 1, step: 0.01, default: 0.3, slot: 1, doc: "Camera height above the disk" },
+      speed(0.6),
+      { key: "glow", label: "Glow", min: 0, max: 2, step: 0.05, default: 1, slot: 2, doc: "Photon ring and disk glow" },
+    ],
+    frag: EVENT_HORIZON_FRAG,
+  },
+  {
+    id: "mountain-mist",
+    name: "Mountain Mist",
+    componentName: "MountainMist",
+    tagline: "Ridges fading into fog",
+    description:
+      "Six ranges of mountains fading into the haze, with mist in the valleys and fog banks drifting between them. The cursor looks around with parallax.",
+    category: "Nature",
+    batch: 2,
+    defaultTheme: "ocean",
+    colorLabels: ["Sky", "Ridges", "Haze", "Sun"],
+    params: [
+      { key: "mist", label: "Mist", min: 0, max: 1, step: 0.01, default: 0.6, slot: 0, doc: "Haze and fog between the ranges" },
+      { key: "ruggedness", label: "Ruggedness", min: 0, max: 1, step: 0.01, default: 0.5, slot: 1, doc: "Rolling hills (0) to sharp peaks (1)" },
+      speed(0.5),
+      { key: "sunHeight", label: "Sun Height", min: 0, max: 1, step: 0.01, default: 0.45, slot: 2, doc: "How high the sun sits" },
+    ],
+    frag: MOUNTAIN_MIST_FRAG,
+  },
+  {
+    id: "northern-lights",
+    name: "Northern Lights",
+    componentName: "NorthernLights",
+    tagline: "Aurora over a still lake",
+    description:
+      "Aurora curtains rippling over a pine-lined lake that mirrors them, with fine rays and bright waves running along each curtain. The cursor sways and brightens them.",
+    category: "Nature",
+    batch: 2,
+    defaultTheme: "aurora",
+    colorLabels: ["Night", "High", "Curtain", "Edge"],
+    params: [
+      { key: "intensity", label: "Intensity", min: 0, max: 2, step: 0.05, default: 1, slot: 0, doc: "Brightness of the aurora" },
+      { key: "ripple", label: "Ripple", min: 0, max: 2, step: 0.05, default: 1, slot: 1, doc: "How much the curtains fold and wander" },
+      speed(0.6),
+      { key: "altitude", label: "Height", min: 0, max: 1, step: 0.01, default: 0.5, slot: 2, doc: "How high the curtains hang" },
+    ],
+    frag: NORTHERN_LIGHTS_FRAG,
+  },
+  {
+    id: "rain-on-glass",
+    name: "Rain on Glass",
+    componentName: "RainOnGlass",
+    tagline: "City lights through a wet window",
+    description:
+      "Blurred city lights through a rainy window. Drops slide down in jerks, leaving trails of beads, and each one shows the lights sharp and upside down. The cursor wipes the glass.",
+    category: "Weather",
+    batch: 2,
+    defaultTheme: "penitentes",
+    colorLabels: ["Night", "Neon", "Glow", "Bright"],
+    params: [
+      { key: "rain", label: "Rain", min: 0, max: 1, step: 0.01, default: 0.6, slot: 0, doc: "How much water is on the glass" },
+      { key: "blur", label: "Blur", min: 0, max: 1, step: 0.01, default: 0.7, slot: 1, doc: "How out of focus the city is" },
+      speed(1),
+      { key: "dropSize", label: "Drop Size", min: 0.5, max: 2, step: 0.05, default: 1, slot: 2, doc: "Size of the drops" },
+    ],
+    frag: RAIN_ON_GLASS_FRAG,
+  },
+  {
+    id: "firefly-forest",
+    name: "Firefly Forest",
+    componentName: "FireflyForest",
+    tagline: "Fireflies in a foggy pine wood",
+    description:
+      "Rows of pines fading into fog under a moon, with fireflies blinking and wandering between them. Fireflies near the cursor drift toward it.",
+    category: "Nature",
+    batch: 2,
+    defaultTheme: "halos",
+    colorLabels: ["Night", "Forest", "Glow", "Moon"],
+    params: [
+      { key: "fireflies", label: "Fireflies", min: 0, max: 1, step: 0.01, default: 0.55, slot: 0, doc: "How many fireflies there are" },
+      { key: "glow", label: "Glow", min: 0, max: 2, step: 0.05, default: 1, slot: 1, doc: "Firefly glow" },
+      speed(0.7),
+      { key: "fog", label: "Fog", min: 0, max: 1, step: 0.01, default: 0.5, slot: 2, doc: "Fog between the trees" },
+    ],
+    frag: FIREFLY_FOREST_FRAG,
+  },
+  {
+    id: "sunset-grid",
+    name: "Sunset Grid",
+    componentName: "SunsetGrid",
+    tagline: "Retro neon horizon",
+    description:
+      "A neon floor grid rushing toward you under a striped sun and glowing mountains, with lines that stay crisp all the way to the horizon. The cursor steers and banks the view.",
+    category: "Retro",
+    batch: 2,
+    defaultTheme: "sakura",
+    colorLabels: ["Sky", "Grid", "Sun", "Sun Top"],
+    params: [
+      { key: "gridDensity", label: "Grid Density", min: 0.4, max: 2.5, step: 0.05, default: 1, slot: 0, doc: "How tightly the grid lines are packed" },
+      { key: "sunSize", label: "Sun Size", min: 0, max: 1, step: 0.01, default: 0.5, slot: 1, doc: "Size of the sun" },
+      speed(0.6),
+      { key: "glow", label: "Glow", min: 0, max: 2, step: 0.05, default: 1, slot: 2, doc: "Neon and sun glow" },
+    ],
+    frag: SUNSET_GRID_FRAG,
+  },
+  {
+    id: "halftone-pulse",
+    name: "Halftone Pulse",
+    componentName: "HalftonePulse",
+    tagline: "Printed dots breathing in waves",
+    description:
+      "A printed halftone screen whose dots swell and shrink with interfering waves. The cursor sends out rings, and moving it leaves ripples behind.",
+    category: "Patterns",
+    batch: 2,
+    defaultTheme: "obsidian",
+    colorLabels: ["Paper", "Low", "Mid", "High"],
+    params: [
+      { key: "dotSize", label: "Dot Size", min: 0.5, max: 3, step: 0.05, default: 1, slot: 0, doc: "Size of the dot grid" },
+      { key: "waveScale", label: "Wave Scale", min: 0.3, max: 3, step: 0.05, default: 1, slot: 1, doc: "How tight the waves are" },
+      speed(0.7),
+      { key: "angle", label: "Angle", min: 0, max: 90, step: 1, default: 30, slot: 2, doc: "Screen angle in degrees" },
+    ],
+    frag: HALFTONE_PULSE_FRAG,
+  },
+  {
+    id: "julia-bloom",
+    name: "Julia Bloom",
+    componentName: "JuliaBloom",
+    tagline: "A fractal that keeps changing",
+    description:
+      "A Julia set fractal that keeps changing shape as its constant travels along the edge of the Mandelbrot set, with glowing filaments. The cursor reshapes it.",
+    category: "Fractals",
+    batch: 2,
+    defaultTheme: "ocean",
+    colorLabels: ["Base", "Edge", "Body", "Core"],
+    params: [
+      { key: "zoom", label: "Zoom", min: 0.5, max: 4, step: 0.05, default: 1, slot: 0, doc: "How close you are" },
+      { key: "detail", label: "Detail", min: 24, max: 200, step: 4, default: 96, slot: 1, doc: "Iterations: more shows finer detail but costs more" },
+      speed(0.5),
+      { key: "glow", label: "Glow", min: 0, max: 2, step: 0.05, default: 1, slot: 2, doc: "Filament glow" },
+    ],
+    frag: JULIA_BLOOM_FRAG,
+  },
+];
+
 /**
  * Every animation on the Animations page, in picker order. To add a batch: write each shader in src/shaders/
  * (start it with `withPrelude`), describe it like the entries above, and append the list here.
  * Gradient Waves is left out: it is the homepage.
  */
-export const ANIMATIONS: AnimationDef[] = [...BATCH_1];
+export const ANIMATIONS: AnimationDef[] = [...BATCH_1, ...BATCH_2];
 
 export const ANIMATION_MAP: Record<string, AnimationDef> = Object.fromEntries(ANIMATIONS.map((a) => [a.id, a]));
 
