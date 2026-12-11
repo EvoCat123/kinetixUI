@@ -12,7 +12,7 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import { GradientWavesCanvas } from "@/components/GradientWavesCanvas";
+import { GradientWaves } from "@/components/GradientWaves";
 import { THEME_MAP, ThemeId, WAVE_THEMES } from "@/lib/themes";
 
 export default function HomePage() {
@@ -211,14 +211,14 @@ export default function Hero() {
         {/* Centerpiece Live WebGL Showcase Frame */}
         <div className="relative mt-9 overflow-hidden rounded-[22px] border border-white/[0.09] bg-[#0B0B0F] shadow-[0_30px_110px_rgba(0,0,0,0.85)]">
           {/* Live GPU Sculpted Gradient Waves Canvas */}
-          <GradientWavesCanvas
+          <GradientWaves
             bg={bg}
             colors={colors}
             amplitude={amplitude}
             swell={swell}
             lightAngle={lightAngle}
             speed={speed}
-            className="absolute inset-0 h-full w-full"
+            className="absolute inset-0"
           />
 
           {/* Floating Frosted Glass Workspace Grid */}

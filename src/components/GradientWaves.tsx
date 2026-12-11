@@ -1,15 +1,32 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+/**
+ * GradientWaves — sculpted, lit WebGL gradient waves by kinetixUI.
+ * Needs only React. It fills its parent, so give the parent a height.
+ * https://evocat123.github.io/kinetixUI/
+ */
+
+import { useEffect, useRef, type CSSProperties } from "react";
+
+// kinetix:defaults:start
+const DEFAULTS = { bg: "#120905", colors: ["#9a3412", "#fb923c", "#fef3c7"] as [string, string, string], amplitude: 3.2, swell: 40, lightAngle: 60, speed: 0.2 };
+// kinetix:defaults:end
 
 export interface GradientWavesProps {
-  bg: string;
-  colors: [string, string, string];
-  amplitude: number;
-  swell: number;
-  lightAngle: number;
-  speed: number;
+  /** Background colour behind the waves. */
+  bg?: string;
+  /** [deepest valley, main wave colour, glowing crest] */
+  colors?: [string, string, string];
+  /** Wave height, 1.0 – 4.5 */
+  amplitude?: number;
+  /** Wave length, 15 – 60 */
+  swell?: number;
+  /** Light direction in degrees, 0 – 360 */
+  lightAngle?: number;
+  /** Motion speed, 0.05 – 0.8 */
+  speed?: number;
   className?: string;
+  style?: CSSProperties;
 }
 
 const VERT_SRC = `
@@ -134,7 +151,7 @@ void main() {
 }
 `;
 
-function hexToRgb(hex: string): [number, number, number] {
+export function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "").trim();
   const full =
     clean.length === 3
@@ -162,14 +179,15 @@ function lerpRgb(
   cur[2] = lerp(cur[2], target[2], t);
 }
 
-export function GradientWavesCanvas({
-  bg,
-  colors,
-  amplitude,
-  swell,
-  lightAngle,
-  speed,
-  className = "",
+export function GradientWaves({
+  bg = DEFAULTS.bg,
+  colors = DEFAULTS.colors,
+  amplitude = DEFAULTS.amplitude,
+  swell = DEFAULTS.swell,
+  lightAngle = DEFAULTS.lightAngle,
+  speed = DEFAULTS.speed,
+  className,
+  style,
 }: GradientWavesProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -286,6 +304,14 @@ export function GradientWavesCanvas({
       cur.targetMouseY = Math.max(0, Math.min(1, 1 - (e.clientY - rect.top) / rect.height));
     };
 
+    // Hold the waves still when the device asks for reduced motion (colour changes still show).
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduceMotion = motionQuery.matches;
+    const onMotionChange = (e: MediaQueryListEvent) => {
+      reduceMotion = e.matches;
+    };
+    motionQuery.addEventListener("change", onMotionChange);
+
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(canvas);
@@ -313,7 +339,7 @@ export function GradientWavesCanvas({
       cur.mouseX = lerp(cur.mouseX, cur.targetMouseX, dt * 3.0);
       cur.mouseY = lerp(cur.mouseY, cur.targetMouseY, dt * 3.0);
 
-      simTime += dt * Math.max(0.02, cur.speed) * 2.2;
+      if (!reduceMotion) simTime += dt * Math.max(0.02, cur.speed) * 2.2;
 
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -337,6 +363,7 @@ export function GradientWavesCanvas({
       cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      motionQuery.removeEventListener("change", onMotionChange);
       gl.deleteProgram(prog);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
@@ -344,5 +371,20 @@ export function GradientWavesCanvas({
     };
   }, []);
 
-  return <canvas ref={canvasRef} className={className} />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className={className}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        // Shows the background colour if WebGL isn't available.
+        backgroundColor: bg,
+        ...style,
+      }}
+    />
+  );
 }
+
+export default GradientWaves;
