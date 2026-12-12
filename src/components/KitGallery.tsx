@@ -179,7 +179,7 @@ function KitCard({ id, children }: { id: string; children: ReactNode }) {
       ref={cardRef}
       id={demo.id}
       data-edge="box"
-      className={`scroll-mt-6 flex-col rounded-[22px] ${shown ? "flex" : "hidden"} border border-[#a78bfa]/[0.1] bg-[#18141d] p-2.5 transition-[border-color,background-color] duration-200 hover:border-[#a78bfa]/[0.16] hover:bg-[#1c1722]`}
+      className={`relative scroll-mt-6 flex-col rounded-[22px] ${shown ? "flex" : "hidden"} border border-[#a78bfa]/[0.1] bg-[#18141d] p-2.5 transition-[border-color,background-color] duration-200 hover:border-[#a78bfa]/[0.16] hover:bg-[#1c1722]`}
     >
       <div className="flex items-center gap-2.5 px-2 pb-3 pt-1.5">
         <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-white">{demo.name}</h3>
