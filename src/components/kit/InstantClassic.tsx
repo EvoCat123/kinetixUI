@@ -7,22 +7,42 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitLerp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitLerp, kitMix, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const instantClassicColors = {
+  /** The table the camera sits on. */
+  backdrop: "#e7c8b3",
+  /** The camera's body. */
+  body: "#fdfaf4",
+  /** The camera's dark band, lens ring and photo slot. */
+  trim: "#24212a",
+  /** The photos' white frames. */
+  paper: "#f8f5ef",
+  /** The shutter button. */
+  button: "#e2372f",
+};
+export type InstantClassicColors = typeof instantClassicColors;
 
 export interface InstantClassicProps {
+  /** Change any of its colours; the rest keep their defaults (see instantClassicColors). */
+  colors?: Partial<InstantClassicColors>;
   /** Extra class names for the wrapper. */
   className?: string;
   /** Extra styles for the wrapper (it fills its parent by default). */
   style?: CSSProperties;
 }
 
-export function InstantClassic({ className, style }: InstantClassicProps) {
+export function InstantClassic({ colors, className, style }: InstantClassicProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...instantClassicColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => instantClassic(kit));
-  }, []);
+    const c = JSON.parse(palette) as InstantClassicColors;
+    return kitMount(el, (kit) => instantClassic(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -76,6 +96,28 @@ const rr = (x: Ctx, X: number, Y: number, W: number, H: number, R: number) => {
   x.arcTo(X, Y + H, X, Y, R);
   x.arcTo(X, Y, X + W, Y, R);
   x.closePath();
+};
+/** Two colours multiplied, like a surface of colour `a` under light of colour `b`. Never lighter than either. */
+const mul = (a: string, b: string) => {
+  const x = kitRgb(a),
+    y = kitRgb(b);
+  return kitHex((x[0] * y[0]) / 255, (x[1] * y[1]) / 255, (x[2] * y[2]) / 255);
+};
+/** Each channel times k: brighter without washing toward white. */
+const boost = (hex: string, k: number) => {
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(r * k, g * k, b * k);
+};
+/** Darker and richer, the way a colour deepens in shadow: each channel raised to a power, then scaled. */
+const deepen = (hex: string, power: number, k: number) => {
+  const [r, g, b] = kitRgb(hex);
+  const f = (v: number) => Math.pow(v / 255, power) * k * 255;
+  return kitHex(f(r), f(g), f(b));
+};
+/** Rough brightness, 0..1. */
+const luma = (hex: string) => {
+  const [r, g, b] = kitRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
 };
 const easeOut = (t: number) => 1 - Math.pow(1 - kitClamp(t), 3);
 const easeInOut = (t: number) => {
@@ -650,8 +692,28 @@ interface Drag {
   lt: number;
 }
 
-function instantClassic(kit: Kit): KitApi {
+function instantClassic(kit: Kit, pal: InstantClassicColors): KitApi {
   const { stage } = kit;
+  // Each part's shades come from its colour. The table's light scales with how light the table is, so a dark
+  // table doesn't get a grey haze; shadows on it are the table's own colour, deepened. The rainbow stripe, the
+  // glass and the photos themselves stay as they are.
+  const lit = kitClamp(luma(pal.backdrop) * 1.25);
+  const tableShadow = (k: number) => deepen(pal.backdrop, 5, k);
+  const photoShadow = tableShadow(0.565),
+    groundShadow = tableShadow(0.72),
+    bodyShadow = tableShadow(0.65),
+    lensShadow = tableShadow(0.255);
+  // The hints are written on the table: dark ink on a light table, light ink on a dark one.
+  const hintInk = luma(pal.backdrop) > 0.5 ? kitMix(pal.backdrop, "#4b0e00", 0.7) : kitMix(pal.backdrop, "#fffaf2", 0.85);
+  const bodyLow = mul(pal.body, "#ece4d7"),
+    bodyShade = kitAlpha(mul(pal.body, "#7a5234"), 0.12),
+    buttonRing = mul(pal.body, "#d1c7ba"),
+    badgeInk = luma(pal.body) > 0.45 ? mul(pal.body, "#9b8f80") : kitShade(pal.body, 0.4);
+  const paperLow = kitAlpha(mul(pal.paper, "#e4dbcd"), 0.4),
+    captionInk = luma(pal.paper) > 0.5 ? "#38324e" : "#f4efe6";
+  const buttonHi = kitShade(boost(pal.button, 1.15), 0.28),
+    buttonLow = deepen(pal.button, 1.18, 0.82),
+    buttonPulse = kitShade(pal.button, 0.04);
   // The hand-written caption and hints use Caveat.
   kit.css(
     "instant-classic-font",
@@ -725,7 +787,7 @@ function instantClassic(kit: Kit): KitApi {
   kit.timeout(() => sceneCanvas(2), 800);
 
   let photos: Photo[] = [];
-  let bg: CanvasGradient | string = "#e7c8b3";
+  let bg: CanvasGradient | string = pal.backdrop;
   let grain: CanvasPattern | null = null;
   const grainTile = (() => {
     const c = mk(160, 160),
@@ -773,9 +835,9 @@ function instantClassic(kit: Kit): KitApi {
       glc.width = glc.height = L.imgPx;
     }
     const g = ctx.createRadialGradient(W * 0.5, H * 0.38, 0, W * 0.5, H * 0.45, Math.hypot(W, H) * 0.62);
-    g.addColorStop(0, "#f4e4d4");
-    g.addColorStop(0.6, "#e7c8b3");
-    g.addColorStop(1, "#cf9f88");
+    g.addColorStop(0, kitShade(pal.backdrop, 0.5 * lit));
+    g.addColorStop(0.6, pal.backdrop);
+    g.addColorStop(1, deepen(pal.backdrop, 1.6, 0.95));
     bg = g;
     grain = ctx.createPattern(grainTile, "repeat");
     photos.forEach((p) => {
@@ -942,16 +1004,16 @@ function instantClassic(kit: Kit): KitApi {
     ctx.rotate(p.a);
     ctx.scale(p.s, p.s);
     const lift = p.lift;
-    ctx.shadowColor = `rgba(90,42,24,${0.26 + lift * 0.1})`;
+    ctx.shadowColor = kitAlpha(photoShadow, 0.26 + lift * 0.1);
     ctx.shadowBlur = (12 + lift * 22) * dpr * p.s;
     ctx.shadowOffsetY = (5 + lift * 12) * dpr * p.s;
     rr(ctx, -PW / 2, -PH / 2, PW, PH, 2.5);
-    ctx.fillStyle = "#f8f5ef";
+    ctx.fillStyle = pal.paper;
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.fillStyle = lin(ctx, -PW / 2, -PH / 2, PW / 2, PH / 2, [
       [0, "rgba(255,255,255,0.5)"],
-      [1, "rgba(222,210,192,0.4)"],
+      [1, paperLow],
     ]);
     ctx.fill();
     ctx.drawImage(src, sx, sy, sw, sh, -PW / 2 + m, -PH / 2 + m, I, I);
@@ -976,7 +1038,7 @@ function instantClassic(kit: Kit): KitApi {
       ctx.rect(-PW / 2, capTop, PW * easeOut(p.cap), capH);
       ctx.clip();
       ctx.font = `600 ${Math.round(PW * 0.105)}px Caveat, cursive`;
-      ctx.fillStyle = "#38324e";
+      ctx.fillStyle = captionInk;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText(INSTANT_SCENES[p.scene].caption, 0, capTop + capH * 0.52);
@@ -998,8 +1060,8 @@ function instantClassic(kit: Kit): KitApi {
     ctx.translate(0, bh / 2 + S * 0.03);
     ctx.scale(1, 0.12);
     ctx.fillStyle = rad(ctx, 0, 0, bw * 0.6, [
-      [0, "rgba(110,55,35,0.35)"],
-      [1, "rgba(110,55,35,0)"],
+      [0, kitAlpha(groundShadow, 0.35)],
+      [1, kitAlpha(groundShadow, 0)],
     ]);
     ctx.beginPath();
     ctx.arc(0, 0, bw * 0.6, 0, 7);
@@ -1008,16 +1070,16 @@ function instantClassic(kit: Kit): KitApi {
     // eject lip on top
     const lipW = L.PW * L.ejectScale * 1.1;
     rr(ctx, -lipW / 2, -bh / 2 - S * 0.03, lipW, S * 0.05, S * 0.02);
-    ctx.fillStyle = "#24212a";
+    ctx.fillStyle = pal.trim;
     ctx.fill();
     // body
-    ctx.shadowColor = "rgba(100,50,30,0.3)";
+    ctx.shadowColor = kitAlpha(bodyShadow, 0.3);
     ctx.shadowBlur = 26 * dpr;
     ctx.shadowOffsetY = 12 * dpr;
     rr(ctx, -bw / 2, -bh / 2, bw, bh, S * 0.15);
     ctx.fillStyle = lin(ctx, 0, -bh / 2, 0, bh / 2, [
-      [0, "#fdfaf4"],
-      [1, "#eadfce"],
+      [0, pal.body],
+      [1, bodyLow],
     ]);
     ctx.fill();
     ctx.shadowColor = "transparent";
@@ -1027,8 +1089,8 @@ function instantClassic(kit: Kit): KitApi {
     // dark top band
     const bandH = bh * 0.24;
     ctx.fillStyle = lin(ctx, 0, -bh / 2, 0, -bh / 2 + bandH, [
-      [0, "#3a3540"],
-      [1, "#221f27"],
+      [0, kitShade(pal.trim, 0.1)],
+      [1, kitShade(pal.trim, -0.06)],
     ]);
     ctx.fillRect(-bw / 2, -bh / 2, bw, bandH);
     // rainbow stripe
@@ -1042,7 +1104,7 @@ function instantClassic(kit: Kit): KitApi {
     ctx.fillStyle = lin(ctx, -bw / 2, 0, bw / 2, 0, [
       [0, "rgba(255,255,255,0.18)"],
       [0.5, "rgba(255,255,255,0)"],
-      [1, "rgba(120,80,50,0.12)"],
+      [1, bodyShade],
     ]);
     ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
     ctx.restore();
@@ -1101,14 +1163,14 @@ function instantClassic(kit: Kit): KitApi {
     const R = S * 0.215,
       ly = -bh * 0.02;
     ctx.save();
-    ctx.shadowColor = "rgba(40,20,10,0.35)";
+    ctx.shadowColor = kitAlpha(lensShadow, 0.35);
     ctx.shadowBlur = 10 * dpr;
     ctx.shadowOffsetY = 4 * dpr;
     ctx.beginPath();
     ctx.arc(0, ly, R * 1.08, 0, 7);
     ctx.fillStyle = lin(ctx, 0, ly - R, 0, ly + R, [
-      [0, "#4a4550"],
-      [1, "#17151b"],
+      [0, kitShade(pal.trim, 0.17)],
+      [1, kitShade(pal.trim, -0.36)],
     ]);
     ctx.fill();
     ctx.restore();
@@ -1127,7 +1189,7 @@ function instantClassic(kit: Kit): KitApi {
     }
     ctx.beginPath();
     ctx.arc(0, ly, R * 0.84, 0, 7);
-    ctx.fillStyle = "#0b0a0e";
+    ctx.fillStyle = kitShade(pal.trim, -0.69);
     ctx.fill();
     ctx.beginPath();
     ctx.arc(0, ly, R * 0.64, 0, 7);
@@ -1159,7 +1221,7 @@ function instantClassic(kit: Kit): KitApi {
       byy = bh * 0.02,
       br = S * 0.058;
     if (photos.length === 0) {
-      ctx.strokeStyle = `rgba(229,65,58,${0.55 * (1 - pulse)})`;
+      ctx.strokeStyle = kitAlpha(buttonPulse, 0.55 * (1 - pulse));
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(bx, byy, br * (1.2 + pulse * 1.1), 0, 7);
@@ -1167,19 +1229,19 @@ function instantClassic(kit: Kit): KitApi {
     }
     ctx.beginPath();
     ctx.arc(bx, byy + press * 1.5, br * 1.12, 0, 7);
-    ctx.fillStyle = "#cfc3b2";
+    ctx.fillStyle = buttonRing;
     ctx.fill();
     ctx.beginPath();
     ctx.arc(bx, byy + press * 2, br, 0, 7);
     ctx.fillStyle = rad(ctx, bx - br * 0.3, byy - br * 0.3, br * 1.3, [
-      [0, "#ff7a6e"],
-      [0.6, "#e2372f"],
-      [1, "#b5221d"],
+      [0, buttonHi],
+      [0.6, pal.button],
+      [1, buttonLow],
     ]);
     ctx.fill();
     // little badge
     ctx.font = `700 ${Math.round(S * 0.055)}px "Space Grotesk", sans-serif`;
-    ctx.fillStyle = "#9a8c7a";
+    ctx.fillStyle = badgeInk;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText("kinetix", -bw * 0.42, bh * 0.36);
@@ -1194,12 +1256,12 @@ function instantClassic(kit: Kit): KitApi {
     ctx.translate(x, y);
     ctx.rotate(rot);
     ctx.font = `700 ${Math.round(Math.max(18, Math.min(24, W * 0.04)))}px Caveat, cursive`;
-    ctx.fillStyle = "#7a4636";
+    ctx.fillStyle = hintInk;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(text, 0, 0);
     if (arrow) {
-      ctx.strokeStyle = "#7a4636";
+      ctx.strokeStyle = hintInk;
       ctx.lineWidth = 2;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -1283,7 +1345,7 @@ function instantClassic(kit: Kit): KitApi {
       ctx.fillRect(0, 0, W, H);
       // soft window light
       ctx.fillStyle = rad(ctx, W * 0.15, -H * 0.1, H * 1.1, [
-        [0, "rgba(255,248,235,0.45)"],
+        [0, `rgba(255,248,235,${0.45 * lit})`],
         [1, "rgba(255,248,235,0)"],
       ]);
       ctx.fillRect(0, 0, W, H);

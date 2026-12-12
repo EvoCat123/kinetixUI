@@ -7,7 +7,20 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const ironFilingsColors = {
+  /** The paper the filings lie on. */
+  paper: "#ece6da",
+  /** The iron filings, darkest where the field is strong. */
+  filings: "#202228",
+  /** The north half of each magnet. */
+  north: "#dc2f2f",
+  /** The south half of each magnet. */
+  south: "#8f9cab",
+};
+export type IronFilingsColors = typeof ironFilingsColors;
 
 export interface IronFilingsProps {
   /**
@@ -15,17 +28,22 @@ export interface IronFilingsProps {
    * Defaults to one per 48 px² of the board, kept between 2,400 and 6,500.
    */
   filings?: number;
+  /** Change any of its colours; the rest keep their defaults (see ironFilingsColors). */
+  colors?: Partial<IronFilingsColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function IronFilings({ filings, className, style }: IronFilingsProps) {
+export function IronFilings({ filings, colors, className, style }: IronFilingsProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...ironFilingsColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => ironFilings(kit, filings));
-  }, [filings]);
+    const c = JSON.parse(palette) as IronFilingsColors;
+    return kitMount(el, (kit) => ironFilings(kit, filings, c));
+  }, [filings, palette]);
   return (
     <div
       ref={ref}
@@ -76,7 +94,13 @@ interface BarMagnet {
   flip: { from: number; to: number; t0: number } | null;
 }
 
-function ironFilings(kit: Kit, count: number | undefined): KitApi {
+/** A colour with its red, green and blue scaled by k: above 1 is brighter and keeps the hue. */
+function scaled(hex: string, k: number): string {
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(r * k, g * k, b * k);
+}
+
+function ironFilings(kit: Kit, count: number | undefined, pal: IronFilingsColors): KitApi {
   const stage = kit.stage;
   const view = kit.canvas2d();
   const ctx = view.ctx;
@@ -111,6 +135,16 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
   let L = 140;
   let T = 38;
 
+  // Shades of the paper for its fibres, grain and the magnets' shadows ("r,g,b" for rgba()).
+  const fibre = kitRgb(kitShade(pal.paper, -0.5)).join(",");
+  const grain = kitRgb(kitShade(pal.paper, -0.62)).join(",");
+  const shade = kitRgb(kitShade(pal.paper, -0.83)).join(",");
+  // Each half of a magnet: lit along the top, in shadow along the bottom.
+  const northTop = kitShade(scaled(pal.north, 1.16), 0.25);
+  const northLow = kitShade(pal.north, -0.36);
+  const southTop = kitShade(pal.south, 0.66);
+  const southLow = kitShade(pal.south, -0.49);
+
   function makeBg(): HTMLCanvasElement {
     const dpr = view.dpr;
     const c = document.createElement("canvas");
@@ -120,9 +154,9 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
     if (!g) return c;
     g.scale(dpr, dpr);
     const grd = g.createRadialGradient(W * 0.45, H * 0.4, 20, W * 0.5, H * 0.5, Math.hypot(W, H) * 0.7);
-    grd.addColorStop(0, "#f6f2ea");
-    grd.addColorStop(0.6, "#ece6da");
-    grd.addColorStop(1, "#d8d0c0");
+    grd.addColorStop(0, kitShade(pal.paper, 0.45));
+    grd.addColorStop(0.6, pal.paper);
+    grd.addColorStop(1, kitShade(pal.paper, -0.09));
     g.fillStyle = grd;
     g.fillRect(0, 0, W, H);
     const rnd = kitRand(4242);
@@ -133,7 +167,7 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
       const y = rnd() * H;
       const a = rnd() * TAU;
       const l = 4 + rnd() * 16;
-      g.strokeStyle = `rgba(120,105,80,${0.03 + rnd() * 0.05})`;
+      g.strokeStyle = `rgba(${fibre},${0.03 + rnd() * 0.05})`;
       g.lineWidth = 0.5 + rnd() * 0.6;
       g.beginPath();
       g.moveTo(x, y);
@@ -142,7 +176,7 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
     }
     // grain
     for (let i = 0; i < (W * H) / 40; i++) {
-      g.fillStyle = rnd() < 0.5 ? `rgba(90,80,60,${rnd() * 0.06})` : `rgba(255,255,255,${rnd() * 0.12})`;
+      g.fillStyle = rnd() < 0.5 ? `rgba(${grain},${rnd() * 0.06})` : `rgba(255,255,255,${rnd() * 0.12})`;
       g.fillRect(rnd() * W, rnd() * H, 1, 1);
     }
     return c;
@@ -359,7 +393,7 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
     ctx.translate(m.x, m.y - m.lift * 3);
     ctx.rotate(m.ang);
     ctx.save();
-    ctx.shadowColor = `rgba(40,30,15,${0.32 + 0.12 * m.lift})`;
+    ctx.shadowColor = `rgba(${shade},${0.32 + 0.12 * m.lift})`;
     ctx.shadowBlur = (8 + 18 * m.lift) * dpr;
     ctx.shadowOffsetY = (4 + 10 * m.lift) * dpr;
     rr(-L / 2, -T / 2, L, T, r);
@@ -371,15 +405,15 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
     rr(-L / 2, -T / 2, L, T, r);
     ctx.clip();
     const red = ctx.createLinearGradient(0, -T / 2, 0, T / 2);
-    red.addColorStop(0, "#ff6f6a");
-    red.addColorStop(0.45, "#dc2f2f");
-    red.addColorStop(1, "#8c1414");
+    red.addColorStop(0, northTop);
+    red.addColorStop(0.45, pal.north);
+    red.addColorStop(1, northLow);
     ctx.fillStyle = red;
     ctx.fillRect(0, -T / 2, L / 2 + 1, T);
     const steel = ctx.createLinearGradient(0, -T / 2, 0, T / 2);
-    steel.addColorStop(0, "#d9e0e8");
-    steel.addColorStop(0.45, "#8f9cab");
-    steel.addColorStop(1, "#46515d");
+    steel.addColorStop(0, southTop);
+    steel.addColorStop(0.45, pal.south);
+    steel.addColorStop(1, southLow);
     ctx.fillStyle = steel;
     ctx.fillRect(-L / 2 - 1, -T / 2, L / 2 + 1, T);
     const spec = ctx.createLinearGradient(0, -T / 2, 0, T / 2);
@@ -429,9 +463,8 @@ function ironFilings(kit: Kit, count: number | undefined): KitApi {
   const widths: number[] = [];
   for (let b = 0; b < BUCKETS; b++) {
     const k = b / (BUCKETS - 1);
-    colors.push(
-      `rgba(${Math.round(58 - 26 * k)},${Math.round(60 - 26 * k)},${Math.round(66 - 26 * k)},${(0.26 + 0.66 * k).toFixed(3)})`
-    );
+    // faint and a little lighter where the field is weak, dark and solid where it is strong
+    colors.push(kitAlpha(kitShade(pal.filings, 0.117 * (1 - k)), 0.26 + 0.66 * k));
     widths.push(0.85 + 0.65 * k);
   }
 

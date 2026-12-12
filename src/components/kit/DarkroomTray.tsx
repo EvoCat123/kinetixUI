@@ -7,22 +7,38 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitGl, kitHex, kitMount, kitRand, kitRgb, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const darkroomTrayColors = {
+  /** The dark of the room: the bench, the floor of the tray and the print's deepest blacks. */
+  backdrop: "#030000",
+  /** The safelight, and everything it lights: dim rims, the bright paper, the glints on the liquid. */
+  safelight: "#e62617",
+  /** The glowing timer and its label in the top corners. */
+  timer: "#ff4a36",
+};
+export type DarkroomTrayColors = typeof darkroomTrayColors;
 
 export interface DarkroomTrayProps {
+  /** Change any of its colours; the rest keep their defaults (see darkroomTrayColors). */
+  colors?: Partial<DarkroomTrayColors>;
   /** Extra class names for the wrapper. */
   className?: string;
   /** Extra styles for the wrapper (it fills its parent by default). */
   style?: CSSProperties;
 }
 
-export function DarkroomTray({ className, style }: DarkroomTrayProps) {
+export function DarkroomTray({ colors, className, style }: DarkroomTrayProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...darkroomTrayColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => darkroomTray(kit));
-  }, []);
+    const c = JSON.parse(palette) as DarkroomTrayColors;
+    return kitMount(el, (kit) => darkroomTray(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -67,6 +83,16 @@ const rad = (x: Ctx, cx: number, cy: number, r: number, stops: Stops) => {
   stops.forEach(([o, c]) => g.addColorStop(o, c));
   return g;
 };
+
+/**
+ * A colour deepened (p above 1) or paled (p below 1) channel by channel, then scaled by k. Under a coloured light,
+ * dim things look a deeper, purer shade of it and bright things a paler one.
+ */
+function tone(hex: string, p: number, k: number): string {
+  const f = (v: number) => Math.min(1, Math.pow(v / 255, p) * k) * 255;
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(f(r), f(g), f(b));
+}
 
 /** fbm value noise, 0..1 */
 function noise(w: number, h: number, seed: number, base = 3, oct = 5): Float32Array {
@@ -399,6 +425,8 @@ uniform vec2 uRock;
 uniform vec4 uEv[3];
 uniform sampler2D uTex;
 uniform sampler2D uDev;
+// the room's dark, then the safelight dim, as it is, and on bright paper
+uniform vec3 uBack, uDim, uLight, uBright;
 
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -407,9 +435,9 @@ float sdBox(vec2 p, vec2 b, float r){ vec2 d = abs(p)-b+r; return length(max(d,0
 
 vec3 ramp(float b){
   b = max(b, 0.);
-  vec3 c = mix(vec3(.010,0.,0.), vec3(.40,.025,.018), smoothstep(0.,.34,b));
-  c = mix(c, vec3(.90,.15,.09), smoothstep(.3,.74,b));
-  c = mix(c, vec3(1.,.6,.48), smoothstep(.74,1.3,b));
+  vec3 c = mix(uBack, uDim, smoothstep(0.,.34,b));
+  c = mix(c, uLight, smoothstep(.3,.74,b));
+  c = mix(c, uBright, smoothstep(.74,1.3,b));
   return c;
 }
 
@@ -454,7 +482,7 @@ void main(){
   float dSh = sdBox(q - vec2(.05,-.08), uTray, .11);
   bench *= mix(.25, 1., smoothstep(-.02, .2, dSh));
   vec3 col = ramp(bench*illum);
-  col += vec3(.55,.04,.03)*exp(-lampD*1.7)*.35;
+  col += uDim*1.37*exp(-lampD*1.7)*.35;
 
   if (dOut < 0.) {
     if (dIn > 0.) {
@@ -513,11 +541,11 @@ void main(){
       vec2 lampHalf = vec2(uTray.x*.15, uTray.x*.035);
       float dl = sdBox(rq, lampHalf, lampHalf.y*.9);
       float spec = 1.-smoothstep(-.004, .02, dl);
-      col = mix(col, vec3(1., .45, .36), spec*.4);
-      col += vec3(.6, .08, .05)*(1.-smoothstep(0., uTray.x*.3, length(rq)))*.12;
+      col = mix(col, mix(uLight, uBright, .65), spec*.4);
+      col += uLight*.66*(1.-smoothstep(0., uTray.x*.3, length(rq)))*.12;
       // meniscus glint at the wall
-      col += vec3(.7,.08,.05)*smoothstep(-.03, 0., dIn)*.35;
-      col += vec3(.5,.06,.04)*clamp(length(grad)*1.6, 0., .3);
+      col += uLight*.78*smoothstep(-.03, 0., dIn)*.35;
+      col += uLight*.55*clamp(length(grad)*1.6, 0., .3);
     }
   }
   for (int i=0;i<16;i++){
@@ -526,7 +554,7 @@ void main(){
                    fract(hash(vec2(fi,7.7)) - uTime*.01*(.3+hash(vec2(fi,4.4)))));
     mp = (mp-.5)*2.; mp.x *= asp;
     float d = length(p-mp);
-    col += vec3(1.,.32,.22)*.22*exp(-d*d*6000.)*(.5+.5*sin(uTime*1.7+fi*2.3));
+    col += mix(uLight, uBright, .4)*.22*exp(-d*d*6000.)*(.5+.5*sin(uTime*1.7+fi*2.3));
   }
   col *= (1.-smoothstep(.35, 2.4, length(p*vec2(.78,1.))));
   col += (hash(vUv*uRes + fract(uTime)*91.)-.5)*.022;
@@ -543,11 +571,16 @@ interface Wave {
   amp: number;
 }
 
-function darkroomTray(kit: Kit): KitApi {
+function darkroomTray(kit: Kit, c: DarkroomTrayColors): KitApi {
   const { stage } = kit;
   const view = kit.canvasGL();
   const gl = view.gl;
   const prog = kit.quad(gl, TRAY_FRAG);
+  // The safelight from dim to bright, for the shader.
+  const back = kitGl(c.backdrop);
+  const dim = kitGl(tone(c.safelight, 1.5, 0.467));
+  const light = kitGl(c.safelight);
+  const bright = kitGl(tone(c.safelight, 0.3, 1.03));
 
   // style + timer readout
   kit.css(
@@ -557,16 +590,30 @@ function darkroomTray(kit: Kit): KitApi {
   kit.css(
     "darkroom-tray",
     `.kx-darkroom-timer{position:absolute;top:14px;right:14px;z-index:2;
-      font:13px "Share Tech Mono",monospace;letter-spacing:.08em;color:#ff4a36;background:rgba(30,0,0,.6);
-      border:1px solid rgba(255,60,40,.28);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center;
-      text-shadow:0 0 8px rgba(255,50,30,.7);pointer-events:none}
-    .kx-darkroom-timer i{width:6px;height:6px;border-radius:50%;background:#ff3b28;
-      box-shadow:0 0 8px #ff3b28;display:block}
+      font:13px "Share Tech Mono",monospace;letter-spacing:.08em;color:var(--kx-darkroom-led);
+      background:var(--kx-darkroom-box);border:1px solid var(--kx-darkroom-edge);border-radius:8px;padding:6px 10px;
+      display:flex;gap:8px;align-items:center;text-shadow:0 0 8px var(--kx-darkroom-halo);pointer-events:none}
+    .kx-darkroom-timer i{width:6px;height:6px;border-radius:50%;background:var(--kx-darkroom-dot);
+      box-shadow:0 0 8px var(--kx-darkroom-dot);display:block}
     .kx-darkroom-label{position:absolute;left:14px;top:14px;z-index:2;
-      font:11px "Share Tech Mono",monospace;letter-spacing:.16em;color:rgba(255,80,60,.55);pointer-events:none}`
+      font:11px "Share Tech Mono",monospace;letter-spacing:.16em;color:var(--kx-darkroom-label);pointer-events:none}`
   );
+  // The readout's colours go on this tray's own stage: the stylesheet above is shared by every tray on the page.
+  const dotCol = tone(c.timer, 1.15, 1);
+  const vars: [string, string][] = [
+    ["--kx-darkroom-led", c.timer],
+    ["--kx-darkroom-dot", dotCol],
+    ["--kx-darkroom-edge", kitAlpha(dotCol, 0.28)],
+    ["--kx-darkroom-halo", kitAlpha(tone(c.timer, 1.3, 1), 0.7)],
+    ["--kx-darkroom-box", kitAlpha(tone(c.timer, 3, 0.12), 0.6)],
+    ["--kx-darkroom-label", kitAlpha(c.timer, 0.55)],
+  ];
+  vars.forEach(([k, v]) => stage.style.setProperty(k, v));
   stage.style.cursor = "pointer";
-  kit.cleanup(() => (stage.style.cursor = ""));
+  kit.cleanup(() => {
+    stage.style.cursor = "";
+    vars.forEach(([k]) => stage.style.removeProperty(k));
+  });
   const timer = kit.el("div", "kx-darkroom-timer");
   const dot = kit.el("i", undefined, timer);
   const tspan = kit.el("span", undefined, timer);
@@ -720,6 +767,10 @@ function darkroomTray(kit: Kit): KitApi {
       gl.uniform1f(prog.u("uRot"), printRot);
       gl.uniform2f(prog.u("uRock"), rock[0], rock[1]);
       gl.uniform4fv(prog.u("uEv"), evBuf);
+      gl.uniform3f(prog.u("uBack"), ...back);
+      gl.uniform3f(prog.u("uDim"), ...dim);
+      gl.uniform3f(prog.u("uLight"), ...light);
+      gl.uniform3f(prog.u("uBright"), ...bright);
       prog.draw();
       gl.activeTexture(gl.TEXTURE0);
     },

@@ -7,20 +7,38 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const luggageScanColors = {
+  /** The hall's wall; the belt and the scanner's front are its shades. */
+  wall: "#272c3b",
+  /** The suitcase's leather, straps and corners. */
+  suitcase: "#7a4522",
+  /** The X-ray picture's backdrop in the lens; its scan lines take this hue. */
+  screen: "#0c1d46",
+  /** The lens's glass glow, crosshair and sweeping scan line. */
+  lens: "#78d2ff",
+};
+export type LuggageScanColors = typeof luggageScanColors;
 
 export interface LuggageScanProps {
+  /** Change any of its colours; the rest keep their defaults (see luggageScanColors). */
+  colors?: Partial<LuggageScanColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function LuggageScan({ className, style }: LuggageScanProps) {
+export function LuggageScan({ colors, className, style }: LuggageScanProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...luggageScanColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => luggageScan(kit));
-  }, []);
+    const c = JSON.parse(palette) as LuggageScanColors;
+    return kitMount(el, (kit) => luggageScan(kit, { colors: c }));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -109,6 +127,18 @@ function lensShadow(c: CanvasRenderingContext2D, x: number, y: number, r: number
   c.restore();
 }
 
+/** A colour scaled brighter (k > 1) or darker (k < 1): unlike mixing in white, it keeps its hue and strength. */
+function tone(hex: string, k: number) {
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(r * k, g * k, b * k);
+}
+
+/** The X-ray's light for a screen colour, as "r,g,b": the screen's own hue at full strength, softened toward white. */
+function rayOf(screen: string) {
+  const [r, g, b] = kitRgb(screen);
+  return kitRgb(kitShade(tone(screen, 255 / Math.max(1, r, g, b)), 0.45)).join(",");
+}
+
 const ORG = "255,150,45";
 const MIX = "70,225,140";
 const MET = "80,140,255";
@@ -159,7 +189,9 @@ interface Layout {
   k: number;
 }
 
-function luggageScan(kit: Kit): KitApi {
+function luggageScan(kit: Kit, opts: { colors: LuggageScanColors }): KitApi {
+  const C = opts.colors;
+  const RAY = rayOf(C.screen);
   const stage = kit.stage;
   const view = kit.canvas2d();
   const ctx = view.ctx;
@@ -209,13 +241,14 @@ function luggageScan(kit: Kit): KitApi {
   function bakeBgN(c: CanvasRenderingContext2D) {
     const { W, H, beltY, beltH, dpr } = L;
     let g: CanvasGradient = c.createLinearGradient(0, 0, 0, beltY);
-    g.addColorStop(0, "#272c3b");
-    g.addColorStop(1, "#161a24");
+    g.addColorStop(0, C.wall);
+    g.addColorStop(1, kitShade(C.wall, -0.42));
     c.fillStyle = g;
     c.fillRect(0, 0, W, beltY);
     g = c.createRadialGradient(W * 0.5, beltY * 0.55, 10, W * 0.5, beltY * 0.55, W * 0.7);
-    g.addColorStop(0, "rgba(120,140,190,0.1)");
-    g.addColorStop(1, "rgba(120,140,190,0)");
+    const glow = tone(C.wall, 3.2);
+    g.addColorStop(0, kitAlpha(glow, 0.1));
+    g.addColorStop(1, kitAlpha(glow, 0));
     c.fillStyle = g;
     c.fillRect(0, 0, W, beltY);
     c.fillStyle = "rgba(255,255,255,0.03)";
@@ -227,7 +260,7 @@ function luggageScan(kit: Kit): KitApi {
     const label = "SECURITY · LANE 4";
     const tw = c.measureText(label).width;
     rr(c, 16, 16, tw + 40, 30, 8);
-    c.fillStyle = "#0d1017";
+    c.fillStyle = kitShade(C.wall, -0.66);
     c.fill();
     c.strokeStyle = "rgba(255,255,255,0.07)";
     c.lineWidth = 1;
@@ -248,13 +281,13 @@ function luggageScan(kit: Kit): KitApi {
     // belt: top surface then front face
     const top = beltH * 0.42;
     g = c.createLinearGradient(0, beltY, 0, beltY + top);
-    g.addColorStop(0, "#343946");
-    g.addColorStop(1, "#22262f");
+    g.addColorStop(0, kitShade(C.wall, 0.065));
+    g.addColorStop(1, kitShade(C.wall, -0.14));
     c.fillStyle = g;
     c.fillRect(0, beltY, W, top);
     g = c.createLinearGradient(0, beltY + top, 0, beltY + beltH);
-    g.addColorStop(0, "#15181e");
-    g.addColorStop(1, "#0c0e12");
+    g.addColorStop(0, kitShade(C.wall, -0.47));
+    g.addColorStop(1, kitShade(C.wall, -0.69));
     c.fillStyle = g;
     c.fillRect(0, beltY + top, W, beltH - top);
     c.fillStyle = "rgba(255,255,255,0.16)";
@@ -262,9 +295,9 @@ function luggageScan(kit: Kit): KitApi {
 
     // machine front
     g = c.createLinearGradient(0, beltY + beltH, 0, H);
-    g.addColorStop(0, "#3a404d");
-    g.addColorStop(0.12, "#272c36");
-    g.addColorStop(1, "#171a21");
+    g.addColorStop(0, kitShade(C.wall, 0.09));
+    g.addColorStop(0.12, C.wall);
+    g.addColorStop(1, kitShade(C.wall, -0.42));
     c.fillStyle = g;
     c.fillRect(0, beltY + beltH, W, H - beltY - beltH);
     c.fillStyle = "rgba(255,255,255,0.2)";
@@ -301,16 +334,16 @@ function luggageScan(kit: Kit): KitApi {
   function bakeBgX(c: CanvasRenderingContext2D) {
     const { W, H, beltY, beltH } = L;
     const g = c.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.45, Math.max(W, H) * 0.75);
-    g.addColorStop(0, "#0c1d46");
-    g.addColorStop(1, "#050c20");
+    g.addColorStop(0, C.screen);
+    g.addColorStop(1, kitShade(C.screen, -0.55));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
     const r = kitRand(11);
     for (let i = 0; i < (W * H) / 90; i++) {
-      c.fillStyle = `rgba(130,175,255,${0.03 + r() * 0.07})`;
+      c.fillStyle = `rgba(${RAY},${0.03 + r() * 0.07})`;
       c.fillRect(r() * W, r() * H, 1, 1);
     }
-    c.strokeStyle = "rgba(120,170,255,0.08)";
+    c.strokeStyle = `rgba(${RAY},0.08)`;
     c.lineWidth = 1;
     for (let x = 0; x < W; x += 40) {
       c.beginPath();
@@ -319,9 +352,9 @@ function luggageScan(kit: Kit): KitApi {
       c.stroke();
     }
     // belt + rollers
-    c.fillStyle = "rgba(80,130,255,0.07)";
+    c.fillStyle = `rgba(${RAY},0.07)`;
     c.fillRect(0, beltY, W, beltH);
-    c.strokeStyle = "rgba(130,180,255,0.4)";
+    c.strokeStyle = `rgba(${RAY},0.4)`;
     c.beginPath();
     c.moveTo(0, beltY + 0.5);
     c.lineTo(W, beltY + 0.5);
@@ -353,7 +386,7 @@ function luggageScan(kit: Kit): KitApi {
 
     // handle
     rr(c, sw * 0.38, 0, sw * 0.24, handleH + rad, handleH * 0.5);
-    c.fillStyle = "#1d1511";
+    c.fillStyle = kitShade(C.suitcase, -0.76);
     c.fill();
     c.save();
     c.globalCompositeOperation = "destination-out";
@@ -380,22 +413,24 @@ function luggageScan(kit: Kit): KitApi {
     // body
     rr(c, 0, bt, sw, sh, rad);
     let g = c.createLinearGradient(0, bt, 0, bt + sh);
-    g.addColorStop(0, "#9a5d33");
-    g.addColorStop(0.5, "#7a4522");
-    g.addColorStop(1, "#5b3218");
+    g.addColorStop(0, kitShade(tone(C.suitcase, 1.22), 0.04));
+    g.addColorStop(0.5, C.suitcase);
+    g.addColorStop(1, kitShade(C.suitcase, -0.25));
     c.fillStyle = g;
     c.fill();
     c.save();
     rr(c, 0, bt, sw, sh, rad);
     c.clip();
     const r = kitRand(5);
+    // The leather's light sheen, in its own hue.
+    const sheen = kitRgb(kitShade(tone(C.suitcase, 2), 0.65)).join(",");
     for (let i = 0; i < (sw * sh) / 14; i++) {
-      c.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.04 + r() * 0.05})` : `rgba(255,220,180,${0.025 + r() * 0.03})`;
+      c.fillStyle = r() < 0.5 ? `rgba(0,0,0,${0.04 + r() * 0.05})` : `rgba(${sheen},${0.025 + r() * 0.03})`;
       c.fillRect(r() * sw, bt + r() * sh, 1.2, 1.2);
     }
     g = c.createLinearGradient(0, bt, 0, bt + sh);
-    g.addColorStop(0, "rgba(255,230,200,0.2)");
-    g.addColorStop(0.25, "rgba(255,230,200,0)");
+    g.addColorStop(0, `rgba(${sheen},0.2)`);
+    g.addColorStop(0.25, `rgba(${sheen},0)`);
     g.addColorStop(0.8, "rgba(0,0,0,0)");
     g.addColorStop(1, "rgba(0,0,0,0.3)");
     c.fillStyle = g;
@@ -406,9 +441,9 @@ function luggageScan(kit: Kit): KitApi {
       const x = sw * u;
       const w = sw * 0.075;
       g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
-      g.addColorStop(0, "#3a2012");
-      g.addColorStop(0.5, "#4a2a17");
-      g.addColorStop(1, "#331c10");
+      g.addColorStop(0, kitShade(C.suitcase, -0.52));
+      g.addColorStop(0.5, kitShade(C.suitcase, -0.39));
+      g.addColorStop(1, kitShade(C.suitcase, -0.58));
       c.fillStyle = g;
       c.fillRect(x - w / 2, bt, w, sh);
       c.setLineDash([3, 3]);
@@ -439,7 +474,7 @@ function luggageScan(kit: Kit): KitApi {
 
     // piping and stitching
     rr(c, 1.5, bt + 1.5, sw - 3, sh - 3, rad);
-    c.strokeStyle = "rgba(40,20,8,0.75)";
+    c.strokeStyle = kitAlpha(kitShade(C.suitcase, -0.67), 0.75);
     c.lineWidth = 3;
     c.stroke();
     c.setLineDash([5, 4]);
@@ -451,7 +486,7 @@ function luggageScan(kit: Kit): KitApi {
 
     // corner caps
     const cap = sh * 0.11;
-    c.fillStyle = "#2a1a10";
+    c.fillStyle = kitShade(C.suitcase, -0.66);
     const corners: [number, number, number][] = [
       [0, bt, 0],
       [sw, bt, Math.PI / 2],
@@ -517,9 +552,9 @@ function luggageScan(kit: Kit): KitApi {
 
     // shell
     rr(c, 0, bt, sw, sh, sh * 0.09);
-    shape("130,180,255", 0.05, 0.5, 2);
+    shape(RAY, 0.05, 0.5, 2);
     rr(c, 6, bt + 6, sw - 12, sh - 12, sh * 0.07);
-    shape("130,180,255", 0, 0.16, 1);
+    shape(RAY, 0, 0.16, 1);
     c.setLineDash([1.5, 3]);
     rr(c, 3, bt + 3, sw - 6, sh - 6, sh * 0.085);
     shape(MET, 0, 0.6, 1.3);
@@ -828,7 +863,7 @@ function luggageScan(kit: Kit): KitApi {
     const top = beltH * 0.42;
     const o = off % 30;
     ctx.lineWidth = 1;
-    ctx.strokeStyle = xray ? "rgba(130,180,255,0.22)" : "rgba(255,255,255,0.07)";
+    ctx.strokeStyle = xray ? `rgba(${RAY},0.22)` : "rgba(255,255,255,0.07)";
     ctx.beginPath();
     for (let x = -30 + o; x < W + 30; x += 30) {
       ctx.moveTo(x, beltY + 2);
@@ -948,7 +983,7 @@ function luggageScan(kit: Kit): KitApi {
     ctx.lineTo(bx, by);
     ctx.stroke();
     rr(ctx, x0, y0, cw, ch, 6);
-    ctx.fillStyle = "rgba(5,12,32,0.92)";
+    ctx.fillStyle = kitAlpha(kitShade(C.screen, -0.58), 0.92);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = `rgb(${rgb})`;
@@ -979,7 +1014,7 @@ function luggageScan(kit: Kit): KitApi {
     ctx.arc(x, y, r, 0, TAU);
     ctx.fill();
     ctx.lineWidth = r * 0.05;
-    ctx.strokeStyle = "rgba(120,210,255,0.28)";
+    ctx.strokeStyle = kitAlpha(C.lens, 0.28);
     ctx.beginPath();
     ctx.arc(x, y, r * 0.975, 0, TAU);
     ctx.stroke();
@@ -1000,7 +1035,7 @@ function luggageScan(kit: Kit): KitApi {
     ctx.beginPath();
     ctx.arc(x, y, r + lw, 0, TAU);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(150,225,255,0.65)";
+    ctx.strokeStyle = kitAlpha(kitShade(C.lens, 0.2), 0.65);
     ctx.beginPath();
     ctx.arc(x, y, r + 0.5, 0, TAU);
     ctx.stroke();
@@ -1029,7 +1064,7 @@ function luggageScan(kit: Kit): KitApi {
     ctx.stroke();
     ctx.lineCap = "butt";
     // reticle
-    ctx.strokeStyle = "rgba(170,230,255,0.85)";
+    ctx.strokeStyle = kitAlpha(kitShade(C.lens, 0.35), 0.85);
     ctx.lineWidth = 1;
     ctx.beginPath();
     const arms: [number, number][] = [
@@ -1050,7 +1085,7 @@ function luggageScan(kit: Kit): KitApi {
     ctx.arc(x - r * 0.48, y - r * 0.56, 2.6, 0, TAU);
     ctx.fill();
     ctx.font = '500 9px "Share Tech Mono", monospace';
-    ctx.fillStyle = "rgba(200,230,255,0.75)";
+    ctx.fillStyle = kitAlpha(kitShade(C.lens, 0.55), 0.75);
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
     ctx.fillText("XR-7", x - r * 0.48 + 6, y - r * 0.56 + 0.5);
@@ -1150,9 +1185,9 @@ function luggageScan(kit: Kit): KitApi {
       for (let y = Math.floor(lens.y - r); y < lens.y + r; y += 3) ctx.fillRect(lens.x - r, y, r * 2, 1);
       const sy = lens.y - r + ((t * 0.7) % 1) * r * 2.4;
       const g = ctx.createLinearGradient(0, sy - 26, 0, sy + 2);
-      g.addColorStop(0, "rgba(90,200,255,0)");
-      g.addColorStop(0.85, "rgba(120,220,255,0.12)");
-      g.addColorStop(1, "rgba(200,245,255,0.75)");
+      g.addColorStop(0, kitAlpha(C.lens, 0));
+      g.addColorStop(0.85, kitAlpha(C.lens, 0.12));
+      g.addColorStop(1, kitAlpha(kitShade(C.lens, 0.6), 0.75));
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = g;
       ctx.fillRect(lens.x - r, sy - 26, r * 2, 28);

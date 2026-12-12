@@ -1,4 +1,5 @@
 import type { KitDemo, KitSection } from "@/lib/kit";
+import { kitColorsName, withKitColors } from "@/lib/kitColors";
 
 const START = "// kinetix:kit:start";
 const END = "// kinetix:kit:end";
@@ -16,19 +17,27 @@ export function kitRuntimeCode(runtimeSource: string): string {
   return runtimeSource.slice(start + START.length, end).trim();
 }
 
-/** The component file as it is on the site, with the runtime pasted in where it was imported: React only. */
-export function buildKitComponent(componentSource: string, runtimeSource: string): string {
+/**
+ * The component file as it is on the site, with the runtime pasted in where it was imported: React only. With
+ * `colors` (from its name, e.g. GoldFoilTicket), those become its defaults, so it looks the way it was set up here.
+ */
+export function buildKitComponent(
+  componentSource: string,
+  runtimeSource: string,
+  colors?: { componentName: string; values: Record<string, string> }
+): string {
   if (!RUNTIME_IMPORT.test(componentSource)) {
     throw new Error('A kit component must import the runtime in one `import { … } from "@/lib/kitRuntime";` line');
   }
   const runtime = kitRuntimeCode(runtimeSource);
+  if (colors) componentSource = withKitColors(componentSource, colors.componentName, colors.values);
   // A function replacement, so "$" in the runtime is never read as a pattern.
   return componentSource.replace(RUNTIME_IMPORT, () => `\n// ---- kinetixUI runtime (shared by every kit component) ----\n${runtime}\n// ---- end of runtime ----\n`);
 }
 
-/** Where a component's section is on the live site. */
-export function kitSectionUrl(section: KitSection): string {
-  return `${SITE_URL}components/#${section.id}`;
+/** A component's own page on the live site. */
+export function kitPageUrl(demo: KitDemo): string {
+  return `${SITE_URL}components/${demo.id}/`;
 }
 
 /** A prompt to paste into an AI coding assistant, with the component inside. */
@@ -44,9 +53,10 @@ Steps:
 2. Render \`<${name} />\` inside an element that has a width and a height. It fills its parent and lays itself out to that size; about 600 × 460 px matches the kinetixUI site. For example:
    \`<div style={{ width: "100%", maxWidth: 640, height: 460 }}><${name} /></div>\`
 3. Its props are described in \`${name}Props\` near the top of the file. Every one is optional.
-4. To start it over, change its React \`key\`.
+4. Its colours are in \`${kitColorsName(name)}\` near the top; to change them, edit those or pass \`colors={{ … }}\` with any of them.
+5. To start it over, change its React \`key\`.
 
-See it live: ${kitSectionUrl(section)}
+See it live: ${kitPageUrl(demo)}
 
 \`\`\`tsx
 ${code}\`\`\`

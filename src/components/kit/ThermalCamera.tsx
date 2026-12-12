@@ -7,22 +7,42 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitLerp, kitMount, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitClamp, kitGl, kitHex, kitLerp, kitMix, kitMount, kitRgb, kitShade, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const thermalCameraColors = {
+  /** The coldest things: the room, with the window and the desk a shade darker. */
+  cold: "#170545",
+  /** Just warmer than the room. */
+  cool: "#540a87",
+  /** Heat that is fading, like a handprint cooling. */
+  warm: "#ad1275",
+  /** Hot spots, like a fresh touch. */
+  hot: "#e84021",
+  /** The hottest: the coffee and a long press, going nearly white at the very top. */
+  hottest: "#ffd638",
+};
+export type ThermalCameraColors = typeof thermalCameraColors;
 
 export interface ThermalCameraProps {
+  /** Change any of its colours; the rest keep their defaults (see thermalCameraColors). */
+  colors?: Partial<ThermalCameraColors>;
   /** Class name for the wrapper, which fills its parent. */
   className?: string;
   /** Inline styles for the wrapper. */
   style?: CSSProperties;
 }
 
-export function ThermalCamera({ className, style }: ThermalCameraProps) {
+export function ThermalCamera({ colors, className, style }: ThermalCameraProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...thermalCameraColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => thermalCamera(kit));
-  }, []);
+    const c = JSON.parse(palette) as ThermalCameraColors;
+    return kitMount(el, (kit) => thermalCamera(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -118,18 +138,17 @@ const THERMAL =
 varying vec2 vUv;
 uniform vec2 uView;
 uniform float uTime, uDpr;
+// the palette's eight stops, coldest to hottest
+uniform vec3 uIron[8];
 vec3 ironbow(float t){
   t = clamp(t, 0.0, 1.0);
-  vec3 c0 = vec3(0.00, 0.00, 0.02), c1 = vec3(0.09, 0.02, 0.27), c2 = vec3(0.33, 0.04, 0.53),
-       c3 = vec3(0.68, 0.07, 0.46), c4 = vec3(0.91, 0.25, 0.13), c5 = vec3(0.99, 0.55, 0.05),
-       c6 = vec3(1.00, 0.84, 0.22), c7 = vec3(1.00, 0.99, 0.90);
-  if (t < 0.12) return mix(c0, c1, t / 0.12);
-  if (t < 0.28) return mix(c1, c2, (t - 0.12) / 0.16);
-  if (t < 0.44) return mix(c2, c3, (t - 0.28) / 0.16);
-  if (t < 0.60) return mix(c3, c4, (t - 0.44) / 0.16);
-  if (t < 0.74) return mix(c4, c5, (t - 0.60) / 0.14);
-  if (t < 0.88) return mix(c5, c6, (t - 0.74) / 0.14);
-  return mix(c6, c7, (t - 0.88) / 0.12);
+  if (t < 0.12) return mix(uIron[0], uIron[1], t / 0.12);
+  if (t < 0.28) return mix(uIron[1], uIron[2], (t - 0.12) / 0.16);
+  if (t < 0.44) return mix(uIron[2], uIron[3], (t - 0.28) / 0.16);
+  if (t < 0.60) return mix(uIron[3], uIron[4], (t - 0.44) / 0.16);
+  if (t < 0.74) return mix(uIron[4], uIron[5], (t - 0.60) / 0.14);
+  if (t < 0.88) return mix(uIron[5], uIron[6], (t - 0.74) / 0.14);
+  return mix(uIron[6], uIron[7], (t - 0.88) / 0.12);
 }
 float baseField(vec2 uv){
   float aspect = uView.x / uView.y;
@@ -197,8 +216,31 @@ const SCALE = 3;
 const P = { steps: 2, diff: 0.62, cool: 0.0034, coolC: 0.00002, rise: 0.3, hover: 0.075, down: 0.14, r0: 6.0, r1: 11, grow: 1.6 };
 /** Heat of the coffee in the mug. */
 const MUG_T = 0.86;
-const IRON = ["#000005", "#170545", "#540a87", "#ad1275", "#e84021", "#fc8c0d", "#ffd638", "#fffde6"];
 const MONO = '"Share Tech Mono", ui-monospace, monospace';
+
+/** A colour pushed away from grey, so a blend of two bright colours stays as vivid as they are. */
+function vivid(hex: string, amount: number): string {
+  const [r, g, b] = kitRgb(hex);
+  const grey = (r + g + b) / 3;
+  return kitHex(r + (r - grey) * amount, g + (g - grey) * amount, b + (b - grey) * amount);
+}
+
+/**
+ * The palette's eight stops, coldest to hottest: the five colours plus a near black under cold, a blend between hot
+ * and hottest, and a near white over hottest.
+ */
+function ironStops(c: ThermalCameraColors): string[] {
+  return [
+    kitShade(c.cold, -0.93),
+    c.cold,
+    c.cool,
+    c.warm,
+    c.hot,
+    vivid(kitMix(c.hot, c.hottest, 0.5), 0.32),
+    c.hottest,
+    kitShade(c.hottest, 0.87),
+  ];
+}
 
 /** Asks for a web font (again while its stylesheet is still on the way) so the canvas can draw with it. */
 function loadFont(kit: Kit, font: string, tries = 40) {
@@ -211,7 +253,7 @@ function loadFont(kit: Kit, font: string, tries = 40) {
   );
 }
 
-function thermalCamera(kit: Kit): KitApi {
+function thermalCamera(kit: Kit, colors: ThermalCameraColors): KitApi {
   kit.css("font-share-tech-mono", "@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');");
   loadFont(kit, `500 12px ${MONO}`);
 
@@ -227,6 +269,8 @@ function thermalCamera(kit: Kit): KitApi {
 
   const step = kit.quad(gl, STEP);
   const show = kit.quad(gl, THERMAL);
+  const iron = ironStops(colors);
+  const ironGl = new Float32Array(iron.flatMap((hex) => kitGl(hex)));
 
   let simW = 0;
   let simH = 0;
@@ -423,6 +467,7 @@ function thermalCamera(kit: Kit): KitApi {
     gl.uniform2f(show.u("uView"), view.w, view.h);
     gl.uniform1f(show.u("uTime"), t);
     gl.uniform1f(show.u("uDpr"), view.dpr);
+    gl.uniform3fv(show.u("uIron[0]"), ironGl);
     const m = mugBox();
     gl.uniform4f(show.u("uMug"), m[0], m[1], m[2], m[3]);
     show.draw();
@@ -488,7 +533,7 @@ function thermalCamera(kit: Kit): KitApi {
     const bx = w - m - 16 - bw;
     const by = h / 2 - bh / 2 + 10;
     const g = c.createLinearGradient(0, by + bh, 0, by);
-    IRON.forEach((col, i) => g.addColorStop(i / (IRON.length - 1), col));
+    iron.forEach((col, i) => g.addColorStop(i / (iron.length - 1), col));
     c.shadowBlur = 0;
     c.fillStyle = g;
     c.fillRect(bx, by, bw, bh);

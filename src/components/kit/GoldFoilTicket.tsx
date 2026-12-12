@@ -7,26 +7,46 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitMix, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const goldFoilTicketColors = {
+  /** The dark backdrop behind the ticket. */
+  backdrop: "#17111d",
+  /** The ticket's card stock. */
+  paper: "#f3e9d2",
+  /** The scratch-off foil, and the gold printing that goes with it. */
+  foil: "#d9a943",
+  /** The band across the top of the ticket. */
+  banner: "#7e1d3a",
+  /** The three lucky-seven badges under the foil. */
+  badges: "#c81d42",
+};
+export type GoldFoilTicketColors = typeof goldFoilTicketColors;
 
 export interface GoldFoilTicketProps {
   /** The prize printed under the foil, after "YOU WIN". */
   prize?: string;
+  /** Change any of its colours; the rest keep their defaults (see goldFoilTicketColors). */
+  colors?: Partial<GoldFoilTicketColors>;
   /** Called once, when enough foil is scratched off and the rest falls away. */
   onReveal?: () => void;
   className?: string;
   style?: CSSProperties;
 }
 
-export function GoldFoilTicket({ prize = "$1,000", onReveal, className, style }: GoldFoilTicketProps) {
+export function GoldFoilTicket({ prize = "$1,000", colors, onReveal, className, style }: GoldFoilTicketProps) {
   const ref = useRef<HTMLDivElement>(null);
   const revealCb = useRef(onReveal);
   revealCb.current = onReveal;
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...goldFoilTicketColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => goldFoilTicket(kit, { prize, onReveal: () => revealCb.current?.() }));
-  }, [prize]);
+    const c = JSON.parse(palette) as GoldFoilTicketColors;
+    return kitMount(el, (kit) => goldFoilTicket(kit, { prize, colors: c, onReveal: () => revealCb.current?.() }));
+  }, [prize, palette]);
   return (
     <div
       ref={ref}
@@ -71,6 +91,13 @@ function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   c.arcTo(x, y + h, x, y, r);
   c.arcTo(x, y, x + w, y, r);
   c.closePath();
+}
+
+/** A tone of a colour that keeps its hue: p below 1 lifts it toward white, above 1 deepens it; k then scales it. */
+function tone(hex: string, p: number, k = 1): string {
+  const [r, g, b] = kitRgb(hex);
+  const f = (v: number) => 255 * k * Math.pow(v / 255, p);
+  return kitHex(f(r), f(g), f(b));
 }
 
 function offscreen(w: number, h: number, dpr: number): Off {
@@ -315,7 +342,16 @@ interface Confetto {
   round: boolean;
 }
 
-function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void }): KitApi {
+function goldFoilTicket(kit: Kit, opts: { prize: string; colors: GoldFoilTicketColors; onReveal: () => void }): KitApi {
+  const pal = opts.colors;
+  // Every gold below is a tone of the foil, so a new foil colour recolours all of it.
+  const gold = (p: number, k = 1) => tone(pal.foil, p, k);
+  const glow = gold(0.22, 1.04);
+  const peak = gold(0.08, 1.03);
+  const sheenDark = gold(1.44, 0.73);
+  const fleckDark = gold(1.38, 0.68);
+  const fleckLight = gold(0.32, 1.03);
+  const fleckShades = Array.from({ length: 12 }, (_, i) => kitMix(fleckDark, fleckLight, i / 11));
   const stage = kit.stage;
   const view = kit.canvas2d();
   const ctx = view.ctx;
@@ -343,11 +379,11 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
 
   const goldGrad = (c: CanvasRenderingContext2D, x0: number, x1: number) => {
     const g = c.createLinearGradient(x0, 0, x1, 0);
-    g.addColorStop(0, "#f9e3a0");
-    g.addColorStop(0.3, "#d4a443");
-    g.addColorStop(0.55, "#fbe9ad");
-    g.addColorStop(0.8, "#bf8d32");
-    g.addColorStop(1, "#f0d283");
+    g.addColorStop(0, gold(0.38, 1.04));
+    g.addColorStop(0.3, gold(0.99, 0.97));
+    g.addColorStop(0.55, gold(0.32, 1.04));
+    g.addColorStop(0.8, gold(1.16, 0.9));
+    g.addColorStop(1, gold(0.51, 1.02));
     return g;
   };
 
@@ -392,9 +428,9 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     const { W, H, tx, ty, tw, th, s, stubW, mainX, mainW, bandH, pad, fine, win, dpr } = L;
 
     let g = c.createRadialGradient(W * 0.5, H * 0.15, 0, W * 0.5, H * 0.45, Math.max(W, H) * 0.85);
-    g.addColorStop(0, "#2e2239");
-    g.addColorStop(0.5, "#17111d");
-    g.addColorStop(1, "#0a080d");
+    g.addColorStop(0, tone(pal.backdrop, 1, 2));
+    g.addColorStop(0.5, pal.backdrop);
+    g.addColorStop(1, kitShade(pal.backdrop, -0.56));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
 
@@ -424,7 +460,7 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     c.shadowBlur = 42 * s * dpr;
     c.shadowOffsetY = 22 * s * dpr;
     outline();
-    c.fillStyle = "#f3e9d2";
+    c.fillStyle = pal.paper;
     c.fill();
     c.restore();
 
@@ -432,14 +468,14 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     outline();
     c.clip();
     let lg = c.createLinearGradient(0, ty, 0, ty + th);
-    lg.addColorStop(0, "#fcf7ea");
-    lg.addColorStop(1, "#ecdfbf");
+    lg.addColorStop(0, tone(pal.paper, 0.49, 1.01));
+    lg.addColorStop(1, tone(pal.paper, 1.42, 0.99));
     c.fillStyle = lg;
     c.fillRect(tx, ty, tw, th);
 
     // guilloche
     c.lineWidth = 0.7;
-    c.strokeStyle = "rgba(168,124,44,0.17)";
+    c.strokeStyle = kitAlpha(gold(1.16, 0.79), 0.17);
     for (let i = 0; i <= 30; i++) {
       const y0 = ty + (th * i) / 30;
       c.beginPath();
@@ -456,11 +492,11 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
 
     // header band
     lg = c.createLinearGradient(0, ty, 0, ty + bandH);
-    lg.addColorStop(0, "#7e1d3a");
-    lg.addColorStop(1, "#4a0e22");
+    lg.addColorStop(0, pal.banner);
+    lg.addColorStop(1, tone(pal.banner, 1.08, 0.63));
     c.fillStyle = lg;
     c.fillRect(mainX, ty, mainW, bandH);
-    c.strokeStyle = "rgba(255,210,130,0.06)";
+    c.strokeStyle = kitAlpha(gold(0.59, 1.08), 0.06);
     c.lineWidth = 1;
     for (let x = mainX - bandH; x < tx + tw; x += 7 * s) {
       c.beginPath();
@@ -488,9 +524,9 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     const sx = tx + tw - pad - sr;
     const sy = ty + bandH * 0.5;
     g = c.createRadialGradient(sx - sr * 0.3, sy - sr * 0.35, 1, sx, sy, sr);
-    g.addColorStop(0, "#fff2b8");
-    g.addColorStop(0.6, "#d9a943");
-    g.addColorStop(1, "#986a1c");
+    g.addColorStop(0, gold(0.29, 1.07));
+    g.addColorStop(0.6, pal.foil);
+    g.addColorStop(1, gold(1.43, 0.75));
     c.fillStyle = g;
     c.beginPath();
     for (let i = 0; i < 40; i++) {
@@ -500,7 +536,7 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     }
     c.closePath();
     c.fill();
-    c.strokeStyle = "rgba(90,50,5,0.45)";
+    c.strokeStyle = kitAlpha(gold(2.39, 0.52), 0.45);
     c.lineWidth = 1;
     c.beginPath();
     c.arc(sx, sy, sr * 0.74, 0, TAU);
@@ -552,13 +588,13 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     // prize panel (lives under the foil)
     rr(c, win.x, win.y, win.w, win.h, 9 * s);
     lg = c.createLinearGradient(0, win.y, 0, win.y + win.h);
-    lg.addColorStop(0, "#fffaf0");
-    lg.addColorStop(1, "#fbefd5");
+    lg.addColorStop(0, tone(pal.paper, 0.42, 1.02));
+    lg.addColorStop(1, tone(pal.paper, 1.14, 1.04));
     c.fillStyle = lg;
     c.fill();
     c.save();
     c.clip();
-    c.strokeStyle = "rgba(214,160,60,0.12)";
+    c.strokeStyle = kitAlpha(gold(1.08, 0.99), 0.12);
     c.lineWidth = 2 * s;
     const rcx = win.x + win.w / 2;
     const rcy = win.y + win.h * 0.4;
@@ -571,7 +607,7 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     }
     c.restore();
     rr(c, win.x + 0.5, win.y + 0.5, win.w - 1, win.h - 1, 9 * s);
-    c.strokeStyle = "rgba(140,95,30,0.35)";
+    c.strokeStyle = kitAlpha(gold(1.36, 0.67), 0.35);
     c.lineWidth = 1;
     c.stroke();
 
@@ -580,13 +616,13 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     L.badges = [-1, 0, 1].map((k) => ({ x: win.x + win.w / 2 + k * win.w * 0.26, y: bY, r: bR }));
     for (const b of L.badges) {
       c.save();
-      c.shadowColor = "rgba(90,20,30,0.35)";
+      c.shadowColor = kitAlpha(kitShade(tone(pal.badges, 1.44, 0.44), 0.06), 0.35);
       c.shadowBlur = 8 * s * dpr;
       c.shadowOffsetY = 3 * s * dpr;
       g = c.createRadialGradient(b.x - b.r * 0.3, b.y - b.r * 0.35, 1, b.x, b.y, b.r);
-      g.addColorStop(0, "#ff5a73");
-      g.addColorStop(0.55, "#c81d42");
-      g.addColorStop(1, "#7d0b27");
+      g.addColorStop(0, kitShade(tone(pal.badges, 1.44, 1.43), 0.31));
+      g.addColorStop(0.55, pal.badges);
+      g.addColorStop(1, tone(pal.badges, 1.14, 0.66));
       c.fillStyle = g;
       c.beginPath();
       c.arc(b.x, b.y, b.r, 0, TAU);
@@ -605,7 +641,7 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
       c.font = `700 ${b.r * 1.25}px "Space Grotesk", sans-serif`;
       c.textAlign = "center";
       c.textBaseline = "middle";
-      c.fillStyle = "rgba(70,0,15,0.5)";
+      c.fillStyle = kitAlpha(tone(pal.badges, 1.63, 0.42), 0.5);
       c.fillText("7", b.x + 1.2 * s, b.y + b.r * 0.06 + 1.6 * s);
       c.fillStyle = "#fff4dc";
       c.fillText("7", b.x, b.y + b.r * 0.06);
@@ -652,19 +688,21 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     c.save();
     c.clip();
     const g = c.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, "#8a6420");
-    g.addColorStop(0.18, "#d6b158");
-    g.addColorStop(0.36, "#f5e1a0");
-    g.addColorStop(0.52, "#c4973c");
-    g.addColorStop(0.7, "#eecf80");
-    g.addColorStop(0.86, "#a67a2c");
-    g.addColorStop(1, "#7a5818");
+    g.addColorStop(0, gold(1.25, 0.66));
+    g.addColorStop(0.18, gold(0.76, 0.95));
+    g.addColorStop(0.36, gold(0.36, 1.02));
+    g.addColorStop(0.52, gold(1.01, 0.9));
+    g.addColorStop(0.7, gold(0.52, 1.01));
+    g.addColorStop(0.86, gold(1.16, 0.78));
+    g.addColorStop(1, gold(1.36, 0.6));
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
     const r = kitRand(3);
+    const streakLight = gold(0.13, 1.03);
+    const streakDark = gold(1.82, 0.42);
     for (let i = 0; i < h * 1.8; i++) {
       const y = r() * h;
-      c.fillStyle = r() < 0.5 ? `rgba(255,248,220,${0.04 + r() * 0.08})` : `rgba(80,50,10,${0.03 + r() * 0.07})`;
+      c.fillStyle = r() < 0.5 ? kitAlpha(streakLight, 0.04 + r() * 0.08) : kitAlpha(streakDark, 0.03 + r() * 0.07);
       c.fillRect(0, y, w, 0.4 + r() * 0.6);
     }
     // embossed lettering
@@ -679,14 +717,17 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     const lw = c.measureText(label).width;
     const rowH = 21 * s;
     const reach = Math.hypot(w, h) / 2 + lw;
+    const embossHi = kitAlpha(gold(0.2, 1.05), 0.5);
+    const embossLo = kitAlpha(gold(1.91, 0.5), 0.42);
+    const embossFace = kitAlpha(gold(0.9, 0.92), 0.88);
     for (let row = -Math.ceil(reach / rowH); row <= Math.ceil(reach / rowH); row++) {
       for (let x = -reach - (row % 2 ? lw / 2 : 0); x < reach; x += lw) {
         const y = row * rowH;
-        c.fillStyle = "rgba(255,246,205,0.5)";
+        c.fillStyle = embossHi;
         c.fillText(label, x - 0.6, y - 0.6);
-        c.fillStyle = "rgba(92,60,8,0.42)";
+        c.fillStyle = embossLo;
         c.fillText(label, x + 0.6, y + 0.6);
-        c.fillStyle = "rgba(204,160,72,0.88)";
+        c.fillStyle = embossFace;
         c.fillText(label, x, y);
       }
     }
@@ -694,9 +735,10 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     c.restore();
     // bevel
     const bevel = c.createLinearGradient(0, 0, w, h);
-    bevel.addColorStop(0, "rgba(255,246,210,0.9)");
-    bevel.addColorStop(0.5, "rgba(255,246,210,0.1)");
-    bevel.addColorStop(1, "rgba(70,40,0,0.6)");
+    const bevelHi = gold(0.17, 1.03);
+    bevel.addColorStop(0, kitAlpha(bevelHi, 0.9));
+    bevel.addColorStop(0.5, kitAlpha(bevelHi, 0.1));
+    bevel.addColorStop(1, kitAlpha(gold(2.7, 0.44), 0.6));
     rr(c, 0.75, 0.75, w - 1.5, h - 1.5, 9 * s);
     c.strokeStyle = bevel;
     c.lineWidth = 1.5;
@@ -724,26 +766,26 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
 
     c.globalCompositeOperation = "multiply";
     let g = mk();
-    g.addColorStop(ext(k - 0.55), "rgba(150,100,30,0)");
-    g.addColorStop(ext(k - 0.32), "rgba(150,100,30,0.38)");
-    g.addColorStop(ext(k - 0.12), "rgba(150,100,30,0)");
+    g.addColorStop(ext(k - 0.55), kitAlpha(sheenDark, 0));
+    g.addColorStop(ext(k - 0.32), kitAlpha(sheenDark, 0.38));
+    g.addColorStop(ext(k - 0.12), kitAlpha(sheenDark, 0));
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
 
     c.globalCompositeOperation = "screen";
     g = mk();
-    g.addColorStop(ext(k - 0.22), "rgba(255,240,190,0)");
-    g.addColorStop(ext(k - 0.07), "rgba(255,244,205,0.35)");
-    g.addColorStop(ext(k), "rgba(255,253,235,0.82)");
-    g.addColorStop(ext(k + 0.07), "rgba(255,244,205,0.35)");
-    g.addColorStop(ext(k + 0.22), "rgba(255,240,190,0)");
-    g.addColorStop(ext(k + 0.3), "rgba(255,240,190,0)");
-    g.addColorStop(ext(k + 0.38), "rgba(255,240,200,0.3)");
-    g.addColorStop(ext(k + 0.46), "rgba(255,240,200,0)");
+    g.addColorStop(ext(k - 0.22), kitAlpha(glow, 0));
+    g.addColorStop(ext(k - 0.07), kitAlpha(glow, 0.35));
+    g.addColorStop(ext(k), kitAlpha(peak, 0.82));
+    g.addColorStop(ext(k + 0.07), kitAlpha(glow, 0.35));
+    g.addColorStop(ext(k + 0.22), kitAlpha(glow, 0));
+    g.addColorStop(ext(k + 0.3), kitAlpha(glow, 0));
+    g.addColorStop(ext(k + 0.38), kitAlpha(glow, 0.3));
+    g.addColorStop(ext(k + 0.46), kitAlpha(glow, 0));
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
 
-    c.fillStyle = "rgba(255,252,236,0.95)";
+    c.fillStyle = kitAlpha(peak, 0.95);
     for (const gl of L.glints) {
       const along = gl.u * 0.75 + gl.v * 0.25;
       const b = Math.pow(Math.max(0, Math.cos((along - k) * 11)), 28);
@@ -773,7 +815,16 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
   }
 
   function burst(x: number, y: number, n: number) {
-    const colors = ["#f6d36b", "#fff4d6", "#e85d75", "#a78bfa", "#5ee0c2", "#ff9f43", "#f9e3a0"];
+    // Golds from the foil and pink from the badges; the rest are party colours.
+    const colors = [
+      gold(0.7, 1.09),
+      gold(0.15, 1.02),
+      kitShade(tone(pal.badges, 1.25, 1.18), 0.31),
+      "#a78bfa",
+      "#5ee0c2",
+      "#ff9f43",
+      gold(0.38, 1.04),
+    ];
     for (let i = 0; i < n; i++) {
       const a = -Math.PI / 2 + (rng() - 0.5) * 2.4;
       const sp = 360 + rng() * 540;
@@ -816,7 +867,7 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
       const sn = Math.sin(f.a);
       ctx.setTransform(dpr * cs, dpr * sn, -dpr * sn, dpr * cs, dpr * f.x, dpr * f.y);
       ctx.globalAlpha = Math.min(1, (f.max - f.life) * 3);
-      ctx.fillStyle = `hsl(${40 + b * 7},${68 + b * 18}%,${32 + b * 50}%)`;
+      ctx.fillStyle = fleckShades[Math.round(b * 11)];
       const s = f.s;
       ctx.beginPath();
       ctx.moveTo(-s, -0.5 * s * fy);
@@ -872,15 +923,15 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
     if (ph < 1) {
       const x = win.x - win.w * 0.35 + ph * win.w * 1.7;
       const g = ctx.createLinearGradient(x - 46 * s, win.y, x + 46 * s, win.y + win.h * 0.55);
-      g.addColorStop(0, "rgba(255,240,190,0)");
-      g.addColorStop(0.5, "rgba(255,246,210,0.55)");
-      g.addColorStop(1, "rgba(255,240,190,0)");
+      g.addColorStop(0, kitAlpha(glow, 0));
+      g.addColorStop(0.5, kitAlpha(gold(0.17, 1.03), 0.55));
+      g.addColorStop(1, kitAlpha(glow, 0));
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = g;
       ctx.fillRect(win.x, win.y, win.w, win.h);
     }
     ctx.restore();
-    ctx.fillStyle = "rgba(255,250,225,0.95)";
+    ctx.fillStyle = kitAlpha(gold(0.12, 1.03), 0.95);
     L.badges.forEach((b, i) => {
       const k = Math.max(0, Math.sin(age * 2.6 + i * 2.1));
       star4(ctx, b.x + b.r * 0.62, b.y - b.r * 0.62, b.r * 0.38 * k * k);
@@ -1002,7 +1053,7 @@ function goldFoilTicket(kit: Kit, opts: { prize: string; onReveal: () => void })
       else {
         compose();
         ctx.save();
-        ctx.shadowColor = "rgba(60,34,0,0.55)";
+        ctx.shadowColor = kitAlpha(gold(2.73, 0.38), 0.55);
         ctx.shadowBlur = 3 * L.dpr;
         ctx.shadowOffsetY = 1.3 * L.dpr;
         ctx.drawImage(layer.c, win.x, win.y, win.w, win.h);

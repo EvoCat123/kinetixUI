@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,7 +29,7 @@ import { AnimationGallery, isPlainClick } from "@/components/studio/AnimationGal
 import { ColorPicker } from "@/components/studio/ColorPicker";
 import { SliderCell, ToggleCell } from "@/components/studio/ControlCells";
 import { SearchField } from "@/components/studio/SearchField";
-import { animationIdFromPath, animationsPath, isOldGalleryPath } from "@/lib/animationRoutes";
+import { animationIdFromPath, animationsPath, isOldGalleryPath, kitIdFromPath, kitPath } from "@/lib/animationRoutes";
 import { searchAnimations } from "@/lib/animationSearch";
 import {
   ANIMATIONS,
@@ -47,6 +47,7 @@ import { copyText } from "@/lib/copyText";
 import { useEdgeGlow } from "@/lib/edgeGlow";
 import { readFavorites, writeFavorites } from "@/lib/favorites";
 import { KIT_DEMOS, KIT_SEARCH_ITEMS } from "@/lib/kit";
+import type { KitLook } from "@/lib/kitColors";
 import { exitNativeFullscreen, fullscreenElement, requestNativeFullscreen } from "@/lib/fullscreen";
 import { DEFAULT_HOME_ACCENT, onHomeAccentChange, readHomeAccent } from "@/lib/homeAccent";
 import { stillValues } from "@/lib/hoverPlay";
@@ -66,6 +67,8 @@ type FullscreenMode = "off" | "native" | "overlay";
 
 /** The interactive components, loaded in their own chunk so an animation's editor doesn't wait for them. */
 const KitGallery = dynamic(() => import("@/components/KitGallery").then((m) => m.KitGallery));
+/** One interactive component's page, in its own chunk too. */
+const KitEditor = dynamic(() => import("@/components/studio/KitEditor").then((m) => m.KitEditor));
 
 /** The filter pills after "All": the animations, then each kind of interactive component. */
 const ANIMATIONS_PILL = "Animations";
@@ -92,8 +95,18 @@ const initialConfigs = () =>
  */
 export function AnimationStudio() {
   const router = useRouter();
-  const routeId = animationIdFromPath(usePathname() ?? "");
+  const pathname = usePathname() ?? "";
+  const routeId = animationIdFromPath(pathname);
   const inStudio = routeId !== null;
+  // An interactive component's page (/components/<id>/).
+  const kitRouteId = kitIdFromPath(pathname);
+  const inKit = kitRouteId !== null;
+  const [lastKitId, setLastKitId] = useState(kitRouteId ?? KIT_DEMOS[0].id);
+  const kitId = kitRouteId ?? lastKitId;
+  // The colours picked on each component's page, kept while moving around so its card shows them too.
+  const [kitLooks, setKitLooks] = useState<Record<string, KitLook>>({});
+  const setKitLook = useCallback((id: string, look: KitLook) => setKitLooks((prev) => ({ ...prev, [id]: look })), []);
+  const [kitOverlay, setKitOverlay] = useState(false);
   // While the gallery is up, the hidden stage keeps the last animation, so it doesn't rebuild a shader for nothing.
   const [lastId, setLastId] = useState(routeId ?? ANIMATIONS[0].id);
   const activeId = routeId ?? lastId;
@@ -158,10 +171,13 @@ export function AnimationStudio() {
   // The gallery and the editor are each built the first time they're shown, then kept (hidden) while the other is
   // up, so going back is instant. A page opened straight on one animation has no hidden gallery (its heading and a
   // dozen canvases), and the gallery has no hidden stage.
-  const [galleryBuilt, setGalleryBuilt] = useState(!inStudio);
+  const inGallery = !inStudio && !inKit;
+  const [galleryBuilt, setGalleryBuilt] = useState(inGallery);
   const [editorBuilt, setEditorBuilt] = useState(inStudio);
-  if (!inStudio && !galleryBuilt) setGalleryBuilt(true);
+  const [kitBuilt, setKitBuilt] = useState(inKit);
+  if (inGallery && !galleryBuilt) setGalleryBuilt(true);
   if (inStudio && !editorBuilt) setEditorBuilt(true);
+  if (inKit && !kitBuilt) setKitBuilt(true);
 
   // Moving to another animation (or the gallery) closes the code panel; leaving the editor leaves full screen.
   const [shownRoute, setShownRoute] = useState(routeId);
@@ -181,8 +197,17 @@ export function AnimationStudio() {
   }, [routeId]);
 
   useEffect(() => {
-    document.title = inStudio ? `${anim.name} — kinetixUI` : "Components — kinetixUI";
-  }, [inStudio, anim.name]);
+    if (kitRouteId) setLastKitId(kitRouteId);
+  }, [kitRouteId]);
+
+  const kitName = KIT_DEMOS.find((d) => d.id === kitId)?.name ?? "";
+  useEffect(() => {
+    document.title = inStudio
+      ? `${anim.name} — kinetixUI`
+      : inKit
+        ? `${kitName} — kinetixUI`
+        : "Components — kinetixUI";
+  }, [inStudio, inKit, anim.name, kitName]);
 
   // Open a shared look from the URL, and load hearts saved in this browser.
   useEffect(() => {
@@ -287,20 +312,23 @@ export function AnimationStudio() {
     window.scrollTo({ top: 0 });
   };
 
-  /** Scrolls the gallery to an interactive component, coming back from an animation first if one is open. */
-  const showKit = (id: string) => {
-    if (inStudio) go(null, "push");
-    if (window.location.hash !== `#${id}`) window.history.replaceState(null, "", `#${id}`);
-    // After the gallery has been shown again.
-    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView()));
-  };
+  /** Opens an interactive component's page, or (null) goes back to the gallery. */
+  const openKit = useCallback((id: string | null) => {
+    if (id === null) {
+      go(null, "push");
+    } else {
+      window.history.pushState(null, "", kitPath(id, window.location.pathname));
+    }
+    window.scrollTo({ top: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Enter in a search box: open the first match, whichever kind it is. */
   const openFirst = () => {
     if (results[0]) {
       if (!(inStudio && results[0].id === activeId)) open(results[0].id);
     } else if (kitResults[0]) {
-      showKit(kitResults[0].id);
+      if (!(inKit && kitResults[0].id === kitId)) openKit(kitResults[0].id);
     }
   };
 
@@ -365,9 +393,10 @@ export function AnimationStudio() {
     if (await copyText(text)) flash(target);
   };
 
-  const toggleFavorite = () => {
+  /** Hearts or un-hearts an animation or an interactive component (the open animation by default). */
+  const toggleFavorite = (id: string = activeId) => {
     setFavorites((prev) => {
-      const next = prev.includes(activeId) ? prev.filter((x) => x !== activeId) : [...prev, activeId];
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       writeFavorites(next);
       return next;
     });
@@ -424,7 +453,7 @@ export function AnimationStudio() {
         Wide screens (1280px and up): the list of everything, with its search, on the left of both the gallery
         and the editor, so it stays put while moving between them. Narrower screens: no sidebar.
       */}
-      <main className={`relative ${fullscreen === "overlay" ? "z-[60]" : "z-10"} xl:grid xl:min-h-[calc(100svh-76px)] xl:grid-cols-[264px_minmax(0,1fr)]`}>
+      <main className={`relative ${fullscreen === "overlay" || kitOverlay ? "z-[60]" : "z-10"} xl:grid xl:min-h-[calc(100svh-76px)] xl:grid-cols-[264px_minmax(0,1fr)]`}>
         {/* Left: search, every animation and every interactive component */}
         <aside
           aria-label="All components"
@@ -442,19 +471,19 @@ export function AnimationStudio() {
             <Link
               href="/components/"
               prefetch={false}
-              aria-current={inStudio ? undefined : "page"}
+              aria-current={inGallery ? "page" : undefined}
               onClick={(e) => {
                 if (!isPlainClick(e)) return;
                 e.preventDefault();
-                if (inStudio) backToGallery();
+                if (!inGallery) backToGallery();
               }}
               className={`relative mt-3 flex h-10 items-center gap-2.5 rounded-xl px-3 text-[13px] transition-colors active:scale-[0.98] ${
-                inStudio ? "text-zinc-400 hover:bg-white/[0.04] hover:text-white" : "text-white"
+                inGallery ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
               }`}
             >
-              {!inStudio && <SidebarHighlight />}
+              {inGallery && <SidebarHighlight />}
               <LayoutGrid className="relative h-4 w-4" />
-              <span className="relative">{inStudio ? "All components" : "Viewing all components"}</span>
+              <span className="relative">{inGallery ? "Viewing all components" : "All components"}</span>
             </Link>
 
             <div className="mt-4 flex items-center justify-between px-2.5 pb-2">
@@ -499,21 +528,32 @@ export function AnimationStudio() {
                   Interactive
                 </p>
                 <ul className="space-y-0.5">
-                  {kitResults.map((k) => (
-                    <li key={k.id}>
-                      <a
-                        href={`#${k.id}`}
-                        onClick={(e) => {
-                          if (!isPlainClick(e)) return;
-                          e.preventDefault();
-                          showKit(k.id);
-                        }}
-                        className="relative flex h-10 items-center gap-3 rounded-xl px-3 text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-white active:scale-[0.98]"
-                      >
-                        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{k.name}</span>
-                      </a>
-                    </li>
-                  ))}
+                  {kitResults.map((k) => {
+                    const active = inKit && k.id === kitId;
+                    return (
+                      <li key={k.id}>
+                        <Link
+                          href={`/components/${k.id}/`}
+                          prefetch={false}
+                          aria-current={active ? "page" : undefined}
+                          onClick={(e) => {
+                            if (!isPlainClick(e)) return;
+                            e.preventDefault();
+                            if (!active) openKit(k.id);
+                          }}
+                          className={`relative flex h-10 items-center gap-3 rounded-xl px-3 transition-colors active:scale-[0.98] ${
+                            active ? "text-white" : "text-zinc-300 hover:bg-white/[0.04] hover:text-white"
+                          }`}
+                        >
+                          {active && <SidebarHighlight />}
+                          <span className="relative min-w-0 flex-1 truncate text-[13px] font-medium">{k.name}</span>
+                          {favorites.includes(k.id) && (
+                            <Heart className="relative h-3.5 w-3.5 shrink-0 fill-rose-500 text-rose-500" aria-label="Hearted" />
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             )}
@@ -537,7 +577,7 @@ export function AnimationStudio() {
         <div className="min-w-0">
           {/* Gallery. Hidden, not removed, while an animation is open, so its canvases don't get rebuilt. */}
           {galleryBuilt && (
-            <div hidden={inStudio} className="mx-auto max-w-[1320px] px-4 pb-20 pt-2 sm:px-8 sm:pt-6 xl:px-10">
+            <div hidden={!inGallery} className="mx-auto max-w-[1320px] px-4 pb-20 pt-2 sm:px-8 sm:pt-6 xl:px-10">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300">
@@ -552,7 +592,7 @@ export function AnimationStudio() {
                 </div>
                 <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right">
                   Hover an animation to play it, or open it to shape every colour and its motion. The interactive ones
-                  work right here. Copy any of them; each works the moment you paste it.
+                  work right here; open one to change its colours. Copy any of them; each works the moment you paste it.
                 </p>
               </div>
 
@@ -616,7 +656,7 @@ export function AnimationStudio() {
                   />
                 </div>
                 <div className={results.length > 0 && kitResults.length > 0 ? "mt-14 sm:mt-16" : ""}>
-                  <KitGallery visible={kitIds} accent={homeAccent} />
+                  <KitGallery visible={kitIds} looks={kitLooks} onOpen={openKit} />
                 </div>
                 {shownCount === 0 && (
                   <div className={`rounded-[22px] border border-dashed ${EDGE} px-6 py-16 text-center`}>
@@ -712,7 +752,7 @@ export function AnimationStudio() {
 
                         {/* Top right: heart + full screen (or the way out of it) */}
                         <div className="absolute right-2.5 top-2.5 z-[2] flex items-center gap-1.5 sm:right-3.5 sm:top-3.5">
-                          <HeartButton active={isFavorite} onClick={toggleFavorite} />
+                          <HeartButton active={isFavorite} onClick={() => toggleFavorite()} />
                           {fullscreen === "off" ? (
                             <button
                               ref={enterFullscreenRef}
@@ -1099,6 +1139,23 @@ export function AnimationStudio() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* One interactive component's page. Kept (hidden) once built, like the editor, so going back is instant. */}
+          {kitBuilt && (
+            <div hidden={!inKit}>
+              <KitEditor
+                id={kitId}
+                shown={inKit}
+                look={kitLooks[kitId] ?? null}
+                onLook={setKitLook}
+                accent={homeAccent}
+                favorite={favorites.includes(kitId)}
+                onToggleFavorite={() => toggleFavorite(kitId)}
+                onOpen={openKit}
+                onOverlay={setKitOverlay}
+              />
             </div>
           )}
         </div>

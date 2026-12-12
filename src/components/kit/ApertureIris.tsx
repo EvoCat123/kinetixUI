@@ -7,22 +7,38 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitClamp, kitMount, kitRand, kitShade, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const apertureIrisColors = {
+  /** The dark leather backdrop. */
+  backdrop: "#2a2930",
+  /** The metal of the eight aperture blades, where the light hits it. */
+  blades: "#66686e",
+  /** The bezel around the photo and the aperture ring below it. */
+  body: "#3a3b43",
+};
+export type ApertureIrisColors = typeof apertureIrisColors;
 
 export interface ApertureIrisProps {
+  /** Change any of its colours; the rest keep their defaults (see apertureIrisColors). */
+  colors?: Partial<ApertureIrisColors>;
   /** Extra class names for the wrapper. */
   className?: string;
   /** Extra styles for the wrapper (it fills its parent by default). */
   style?: CSSProperties;
 }
 
-export function ApertureIris({ className, style }: ApertureIrisProps) {
+export function ApertureIris({ colors, className, style }: ApertureIrisProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...apertureIrisColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => apertureIris(kit));
-  }, []);
+    const c = JSON.parse(palette) as ApertureIrisColors;
+    return kitMount(el, (kit) => apertureIris(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -476,8 +492,10 @@ interface Blade {
   P3: Pt;
 }
 
-function apertureIris(kit: Kit): KitApi {
+function apertureIris(kit: Kit, pal: ApertureIrisColors): KitApi {
   const { stage } = kit;
+  // The blade metal at some brightness: 1 is the blades colour itself, lower is darker.
+  const metal = (k: number) => kitShade(pal.blades, k - 1);
   const view = kit.canvas2d();
   const ctx = view.ctx;
   const PH_W = 1200,
@@ -633,8 +651,8 @@ function apertureIris(kit: Kit): KitApi {
       const b = blades[i];
       const prev = blades[(i + N - 1) % N];
       const bright = 0.5 + 0.5 * Math.cos(b.phi - 2.35);
-      const lo = Math.round(22 + bright * 22),
-        hi = Math.round(52 + bright * 50);
+      const lo = (22 + bright * 22) / 102,
+        hi = (52 + bright * 50) / 102;
       ctx.save();
       polyPath(b);
       ctx.clip();
@@ -643,9 +661,9 @@ function apertureIris(kit: Kit): KitApi {
       // body
       const out: Pt = [b.T[0] + b.n[0] * halfDiag, b.T[1] + b.n[1] * halfDiag];
       ctx.fillStyle = lin(ctx, b.T[0], b.T[1], out[0], out[1], [
-        [0, `rgb(${hi},${hi + 2},${hi + 8})`],
-        [0.45, `rgb(${(lo + hi) >> 1},${((lo + hi) >> 1) + 1},${((lo + hi) >> 1) + 6})`],
-        [1, `rgb(${lo},${lo},${lo + 4})`],
+        [0, metal(hi)],
+        [0.45, metal((lo + hi) / 2)],
+        [1, metal(lo)],
       ]);
       polyPath(b);
       ctx.fill();
@@ -686,9 +704,9 @@ function apertureIris(kit: Kit): KitApi {
     ctx.shadowOffsetY = 6 * dpr;
     rr(ctx, X, Y, SW, SH, 9);
     ctx.fillStyle = lin(ctx, 0, Y, 0, Y + SH, [
-      [0, "#34353d"],
-      [0.5, "#17181c"],
-      [1, "#2a2b31"],
+      [0, kitShade(pal.body, -0.1)],
+      [0.5, kitShade(pal.body, -0.6)],
+      [1, kitShade(pal.body, -0.275)],
     ]);
     ctx.fill();
     ctx.restore();
@@ -768,8 +786,8 @@ function apertureIris(kit: Kit): KitApi {
 
       // backdrop
       ctx.fillStyle = rad(ctx, W / 2, H * 0.42, Math.hypot(W, H) * 0.62, [
-        [0, "#2a2930"],
-        [1, "#0d0c10"],
+        [0, pal.backdrop],
+        [1, kitShade(pal.backdrop, -0.69)],
       ]);
       ctx.fillRect(0, 0, W, H);
       if (bgPat) {
@@ -784,8 +802,8 @@ function apertureIris(kit: Kit): KitApi {
       ctx.shadowOffsetY = 12 * dpr;
       rr(ctx, card.x - 6, card.y - 6, card.w + 12, card.h + 12, card.r + 5);
       ctx.fillStyle = lin(ctx, 0, card.y - 6, 0, card.y + card.h + 6, [
-        [0, "#3a3b43"],
-        [1, "#141519"],
+        [0, pal.body],
+        [1, kitShade(pal.body, -0.655)],
       ]);
       ctx.fill();
       ctx.restore();
