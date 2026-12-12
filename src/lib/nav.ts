@@ -2,6 +2,7 @@
 export const NAV_ITEMS = [
   { id: "components", label: "Components", href: "/components/" },
   { id: "lab", label: "Lab", href: "/lab/" },
+  { id: "docs", label: "Docs", href: "/docs/" },
 ] as const;
 
 export type NavId = (typeof NAV_ITEMS)[number]["id"];

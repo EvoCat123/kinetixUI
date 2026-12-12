@@ -68,12 +68,12 @@ export default function HomePage() {
               Explore {LIVE_PIECES} Live Pieces
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
-            <a
-              href="#install"
+            <Link
+              href="/docs/"
               className="pointer-events-auto mt-4 block text-[14px] font-medium text-white/80 underline decoration-white/30 underline-offset-4 [text-shadow:0_1px_12px_rgba(0,0,0,0.6)] transition-colors hover:text-white hover:decoration-white"
             >
               How to install
-            </a>
+            </Link>
           </motion.div>
         </div>
 
@@ -122,7 +122,7 @@ export default function HomePage() {
         </motion.div>
       </section>
 
-      <HomeSections accent={scene.accent} />
+      <HomeSections accent={scene.accent} aura={scene.aura} />
 
       <WinterLayer />
     </div>
