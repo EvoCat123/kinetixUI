@@ -95,8 +95,6 @@ export const KIT_COLOR_ROLES: Record<string, Record<string, KitColorRole>> = {
   ThermalCamera: { cold: "bg", cool: "deep", warm: "deep", hot: "main", hottest: "light" },
   // A lit tabletop on near-black loses its light and shadows, so the table takes the deep colour.
   InstantClassic: { backdrop: "deep", body: "light", trim: "bg", paper: "keep", button: "main" },
-  CassetteDeck: { backdrop: "bg", body: "keep", label: "light", ink: "deep", tape: "deep" },
-  ReelToReel: { backdrop: "bg", body: "deep", reels: "keep", tape: "keep", meters: "light" },
   LiquidCrystal: { surface: "bg", cool: "deep", warm: "main", hot: "light", light: "keep" },
   FridgePoetry: { door: "main", magnets: "light", ink: "keep" },
   IronFilings: { paper: "light", filings: "deep", north: "main", south: "keep" },

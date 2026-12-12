@@ -22,8 +22,6 @@ export const RATINGS: Record<string, number> = {
   "darkroom-tray": 8,
   "aperture-iris": 9,
   "louvre-blinds": 7,
-  "cassette-deck": 9,
-  "reel-to-reel": 8,
   "thermal-camera": 9,
   "liquid-crystal": 8,
   "fridge-poetry": 8,

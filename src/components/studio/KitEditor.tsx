@@ -17,7 +17,6 @@ import {
   RotateCcw,
   Sparkles,
   SwatchBook,
-  Volume2,
 } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
 import { Rating } from "@/components/Rating";
@@ -242,7 +241,6 @@ export function KitEditor({
           </div>
           <h1 className="flex items-center gap-3 text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[40px]">
             {demo.name}
-            {demo.sound && <Volume2 className="h-5 w-5 shrink-0 text-zinc-500" aria-label="Plays sound" />}
           </h1>
         </div>
         <p className="max-w-sm text-[13.5px] leading-relaxed text-zinc-400 sm:pb-1 sm:text-right lg:max-w-[17rem] xl:max-w-xs">

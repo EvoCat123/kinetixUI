@@ -43,10 +43,9 @@ export function kitPageUrl(demo: KitDemo): string {
 /** A prompt to paste into an AI coding assistant, with the component inside. */
 export function buildKitAiPrompt(demo: KitDemo, section: KitSection, code: string): string {
   const name = demo.componentName;
-  const sound = demo.sound ? " It plays sound with the Web Audio API, and only after someone presses play." : "";
   return `Add the "${demo.name}" component (${section.title}) from kinetixUI to my React project.
 
-What it is: ${demo.description}${sound} It needs no packages besides React and works in Next.js, Vite or any React 18+ app. Everything is drawn in code, so there are no images to download; a font it uses beyond the system ones loads itself from Google Fonts.
+What it is: ${demo.description} It needs no packages besides React and works in Next.js, Vite or any React 18+ app. Everything is drawn in code, so there are no images to download; a font it uses beyond the system ones loads itself from Google Fonts.
 
 Steps:
 1. Create \`${name}.tsx\` in my components folder with exactly the code below. Keep the "use client" line; it makes it work in the Next.js App Router.

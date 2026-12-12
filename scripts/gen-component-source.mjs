@@ -8,7 +8,7 @@ const JOBS = [
   { from: "../src/lib/kitRuntime.ts", to: "kitRuntimeSource.ts", name: "kitRuntimeSource" },
 ];
 
-// Every component on the kit pages (PolaroidDevelop, TapeDeck…): src/components/kit/<Name>.tsx → src/generated/kit/<Name>.ts
+// Every component on the kit pages (PolaroidDevelop, HeatTouch…): src/components/kit/<Name>.tsx → src/generated/kit/<Name>.ts
 for (const file of readdirSync(new URL("../src/components/kit/", import.meta.url)).sort()) {
   if (!file.endsWith(".tsx")) continue;
   JOBS.push({ from: `../src/components/kit/${file}`, to: `kit/${file.replace(/\.tsx$/, ".ts")}`, name: "source" });

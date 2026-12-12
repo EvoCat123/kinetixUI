@@ -11,11 +11,10 @@ const kitDir = new URL("../components/kit/", import.meta.url);
 const onDisk = (name: string) => readFileSync(new URL(`${name}.tsx`, kitDir), "utf8");
 
 describe("kit sections", () => {
-  it("are the five kinds of component, two components each", () => {
+  it("are the four kinds of component, two components each", () => {
     expect(KIT_SECTIONS.map((s) => s.title)).toEqual([
       "PolaroidDevelop",
       "ShutterCard",
-      "TapeDeck",
       "HeatTouch",
       "MagnetBoard",
     ]);
@@ -106,11 +105,5 @@ describe("buildKitAiPrompt", () => {
     expect(prompt).toContain(`https://evocat123.github.io/kinetixUI/components/${demo.id}/`);
     expect(prompt).toContain(kitColorsName(demo.componentName));
     expect(prompt).toContain("```tsx\n// the code\n```");
-  });
-
-  it("mentions sound only for the components that play it", () => {
-    const tape = KIT_SECTIONS.find((s) => s.id === "tape-deck")!;
-    expect(buildKitAiPrompt(tape.demos[0], tape, "")).toContain("plays sound");
-    expect(buildKitAiPrompt(KIT_SECTIONS[0].demos[0], KIT_SECTIONS[0], "")).not.toContain("plays sound");
   });
 });

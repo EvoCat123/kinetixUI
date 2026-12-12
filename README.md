@@ -41,7 +41,7 @@ component that works the moment you paste it.
   - **Copy link**: a URL that reopens your exact look.
   - **Heart**: saved in this browser.
   - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour picker.
-- **Interactive components**: 10 live React components below the animations, two of each kind, in sections you can
+- **Interactive components**: 8 live React components below the animations, two of each kind, in sections you can
   link to (`/components/#polaroid-develop`). The WebGL ones run only while on screen, so the page stays under the
   browser's limit on WebGL canvases. Each card has
   **Copy component** (the whole `.tsx` file, React only), **Copy for AI**, and **Reset** where there's something
@@ -50,7 +50,6 @@ component that works the moment you paste it.
     **Darkroom Tray** (a print rising out of white paper under a red safelight; click to rock the tray)
   - ShutterCard: **Aperture Iris** (eight blades spiral open; click to take a shot), **Louvre Blinds** (slats
     tilt open in a wave and lay stripes of sunlight over the card)
-  - TapeDeck: **Cassette Deck** and **Reel to Reel**, both playing a short built-in tune with real meters
   - HeatTouch: **Thermal Camera** (ironbow heat with a live readout), **Liquid Crystal** (rainbow mood-ring
     prints on a glossy black sheet)
   - MagnetBoard: **Fridge Poetry** (word magnets to drag), **Iron Filings** (filings following two bar magnets)

@@ -37,7 +37,7 @@ describe("animation routes", () => {
     expect(kitIdFromPath("/components/")).toBeNull();
     expect(kitIdFromPath("/components/liquid-chrome/")).toBeNull();
     expect(kitIdFromPath("/animations/darkroom-tray/")).toBeNull();
-    expect(kitPath("cassette-deck", "/components/")).toBe("/components/cassette-deck/");
-    expect(kitPath("cassette-deck", "/kinetixUI/animations/liquid-chrome/")).toBe("/kinetixUI/components/cassette-deck/");
+    expect(kitPath("thermal-camera", "/components/")).toBe("/components/thermal-camera/");
+    expect(kitPath("thermal-camera", "/kinetixUI/animations/liquid-chrome/")).toBe("/kinetixUI/components/thermal-camera/");
   });
 });
