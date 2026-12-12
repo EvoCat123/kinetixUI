@@ -93,10 +93,7 @@ export const KIT_COLOR_ROLES: Record<string, Record<string, KitColorRole>> = {
   // A dark wall would hide the window's recess, so the wall takes the deep colour and the wood stays wood.
   LouvreBlinds: { wall: "deep", wood: "keep", paper: "light", sun: "main" },
   ThermalCamera: { cold: "bg", cool: "deep", warm: "deep", hot: "main", hottest: "light" },
-  // A lit tabletop on near-black loses its light and shadows, so the table takes the deep colour.
-  InstantClassic: { backdrop: "deep", body: "light", trim: "bg", paper: "keep", button: "main" },
   LiquidCrystal: { surface: "bg", cool: "deep", warm: "main", hot: "light", light: "keep" },
-  FridgePoetry: { door: "main", magnets: "light", ink: "keep" },
   IronFilings: { paper: "light", filings: "deep", north: "main", south: "keep" },
 };
 

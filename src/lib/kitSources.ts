@@ -3,13 +3,11 @@
  * component. The files come from scripts/gen-component-source.mjs.
  */
 const SOURCES: Record<string, () => Promise<{ source: string }>> = {
-  InstantClassic: () => import("@/generated/kit/InstantClassic"),
   DarkroomTray: () => import("@/generated/kit/DarkroomTray"),
   ApertureIris: () => import("@/generated/kit/ApertureIris"),
   LouvreBlinds: () => import("@/generated/kit/LouvreBlinds"),
   ThermalCamera: () => import("@/generated/kit/ThermalCamera"),
   LiquidCrystal: () => import("@/generated/kit/LiquidCrystal"),
-  FridgePoetry: () => import("@/generated/kit/FridgePoetry"),
   IronFilings: () => import("@/generated/kit/IronFilings"),
 };
 
