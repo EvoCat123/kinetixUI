@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, GitBranch, SlidersHorizontal, Snowflake, Sparkles } from "lucide-react";
+import { GitBranch, Snowflake, Sparkles } from "lucide-react";
 import { useSnowOn } from "@/components/WinterLayer";
 import { textOn } from "@/lib/color";
 import { NAV_ITEMS, type NavId } from "@/lib/nav";
@@ -19,8 +19,6 @@ interface SiteHeaderProps {
   current: "home" | NavId;
   /** Colour for the logo glow and the main button. */
   accent: string;
-  /** Homepage only: scrolls to the tuner. */
-  onTune?: () => void;
   /** Spread to the window's edges instead of the centred column, for pages with sidebars. */
   wide?: boolean;
   /** Spread out to PAGE_EDGES, in line with the page under it (the homepage). */
@@ -50,7 +48,7 @@ function SnowToggle() {
   );
 }
 
-export function SiteHeader({ current, accent, onTune, wide = false, full = false, glass = false }: SiteHeaderProps) {
+export function SiteHeader({ current, accent, wide = false, full = false, glass = false }: SiteHeaderProps) {
   const primaryClass =
     "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
   // The accent can be any colour someone picks, black included: keep the label readable on it.
@@ -118,22 +116,9 @@ export function SiteHeader({ current, accent, onTune, wide = false, full = false
           <span className="hidden sm:inline">GitHub</span>
         </a>
 
-        {current === "home" ? (
-          <button
-            type="button"
-            onClick={onTune}
-            aria-label="Tune colors"
-            className={primaryClass}
-            style={primaryStyle}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span className="hidden min-[400px]:inline">Tune Colors</span>
-          </button>
-        ) : (
+        {current !== "home" && (
           <Link href="/" className={primaryClass} style={primaryStyle}>
-            <span className="hidden min-[400px]:inline">Open studio</span>
-            <span className="min-[400px]:hidden">Studio</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            Home
           </Link>
         )}
       </div>
