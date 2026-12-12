@@ -88,7 +88,6 @@ export function KitEditor({
   const edited = Object.keys(defaults).some((k) => colors[k] !== presetColors[k]);
   const index = KIT_DEMOS.findIndex((d) => d.id === id);
 
-  const [run, setRun] = useState(0);
   const [slot, setSlot] = useState<string | null>(null);
   const [copied, setCopied] = useState<CopyTarget | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -108,7 +107,6 @@ export function KitEditor({
     setShownId(id);
     setSlot(null);
     setCodeOpen(false);
-    setRun(0);
   }
 
   // A shared link's colours (?colors=1b1526-f1e6cc-…), once, when the page opens on it.
@@ -275,11 +273,6 @@ export function KitEditor({
           </button>
         </div>
         <div className="flex items-center gap-1.5">
-          {demo.resettable && (
-            <button type="button" onClick={() => setRun((n) => n + 1)} aria-label="Start over" title="Start over" className={ROUND}>
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          )}
           <button
             type="button"
             onClick={onToggleFavorite}
@@ -304,7 +297,8 @@ export function KitEditor({
       </div>
 
       {/* The component, live. */}
-      <div className="relative mt-2.5 h-[min(118vw,440px)] sm:h-[480px] lg:h-[clamp(440px,calc(100svh-330px),600px)]">
+      {/* The same size as an animation's stage. */}
+      <div className="relative mt-2.5 h-[min(68vw,44svh)] sm:h-[min(56vw,46svh)] lg:aspect-[16/10] lg:h-auto lg:max-h-[max(300px,calc(100svh-440px))] lg:w-full">
         <div
           ref={stageRef}
           data-edge="box"
@@ -317,7 +311,7 @@ export function KitEditor({
               : "absolute inset-0 rounded-[20px] border border-[#a78bfa]/[0.12] shadow-[0_30px_110px_rgba(0,0,0,0.85)]"
           }`}
         >
-          <div key={`${id}-${run}`} className="absolute inset-0">
+          <div key={id} className="absolute inset-0">
             {shown && <Component colors={stageColors} />}
           </div>
           {fullscreen !== "off" && (

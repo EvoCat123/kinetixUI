@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import Link from "next/link";
-import { ChevronRight, RotateCcw, Volume2 } from "lucide-react";
+import { ChevronRight, Volume2 } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
 import { Rating } from "@/components/Rating";
 import { isPlainClick } from "@/components/studio/AnimationGallery";
@@ -32,7 +32,8 @@ export function KitGallery({ visible, looks, onOpen }: KitGalleryProps) {
       <p className="mb-5 mt-1.5 max-w-xl text-[14px] leading-relaxed text-zinc-400">
         Live components. Try one right here, or open it to change its colours and copy it.
       </p>
-      <div className="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+      {/* The same grid as the animations: one, two, then three across. */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {KIT_DEMOS.map((d) => (
           <KitCard key={d.id} id={d.id} shown={visible.has(d.id)} colors={looks[d.id]?.colors} onOpen={onOpen} />
         ))}
@@ -59,7 +60,6 @@ function KitCard({
   const demo = kitDemo(id);
   const section = kitSectionOf(demo);
   const { Component } = KIT_REGISTRY[id];
-  const [run, setRun] = useState(0);
   const stageRef = useRef<HTMLDivElement | null>(null);
   // WebGL ones run only while on screen, so the page stays under the browser's limit on WebGL canvases. The rest
   // start a little before they scroll into view and then stay, keeping whatever was done to them.
@@ -78,22 +78,9 @@ function KitCard({
         <span id={section.id} aria-hidden className="pointer-events-none absolute -top-6 left-0" />
       )}
 
-      <div ref={stageRef} className="relative h-[460px] overflow-hidden rounded-[15px] bg-[#0c0a10]">
-        {/* A new key starts the component over from scratch. */}
-        <div key={run} className="absolute inset-0">
-          {live && <Component colors={colors} />}
-        </div>
-        {demo.resettable && (
-          <button
-            type="button"
-            onClick={() => setRun((n) => n + 1)}
-            aria-label={`Start ${demo.name} over`}
-            title="Start over"
-            className="absolute right-3 top-3 z-[2] flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-black/35 text-zinc-200 backdrop-blur-md transition-colors hover:bg-black/55 hover:text-white active:scale-95"
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden />
-          </button>
-        )}
+      {/* The same 16:10 stage as an animation card. */}
+      <div ref={stageRef} className="relative aspect-[16/10] overflow-hidden rounded-[15px] bg-[#0c0a10]">
+        {live && <Component colors={colors} />}
       </div>
 
       <Link
