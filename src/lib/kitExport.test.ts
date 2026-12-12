@@ -11,17 +11,13 @@ const kitDir = new URL("../components/kit/", import.meta.url);
 const onDisk = (name: string) => readFileSync(new URL(`${name}.tsx`, kitDir), "utf8");
 
 describe("kit sections", () => {
-  it("are the nine kinds of component, two components each", () => {
+  it("are the five kinds of component, two components each", () => {
     expect(KIT_SECTIONS.map((s) => s.title)).toEqual([
-      "ScratchCard",
-      "XRayLens",
       "PolaroidDevelop",
-      "BubbleChat",
       "ShutterCard",
       "TapeDeck",
       "HeatTouch",
       "MagnetBoard",
-      "Wallpapers",
     ]);
     for (const section of KIT_SECTIONS) expect(section.demos).toHaveLength(2);
   });

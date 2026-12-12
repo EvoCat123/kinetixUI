@@ -23,7 +23,7 @@ describe("NAV_ITEMS", () => {
     const gone = [
       "slides-video",
       "palettes",
-      // The nine kinds of component are sections of the Components gallery now, not pages of their own.
+      // The kinds of component are sections of the Components gallery now, not pages of their own.
       "scratch-card",
       "x-ray-lens",
       "polaroid-develop",

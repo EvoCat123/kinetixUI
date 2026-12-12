@@ -32,12 +32,12 @@ describe("animation routes", () => {
   });
 
   it("reads an interactive component from its page's path, and builds that path", () => {
-    expect(kitIdFromPath("/components/gold-foil-ticket/")).toBe("gold-foil-ticket");
-    expect(kitIdFromPath("/kinetixUI/components/tide-clock")).toBe("tide-clock");
+    expect(kitIdFromPath("/components/darkroom-tray/")).toBe("darkroom-tray");
+    expect(kitIdFromPath("/kinetixUI/components/iron-filings")).toBe("iron-filings");
     expect(kitIdFromPath("/components/")).toBeNull();
     expect(kitIdFromPath("/components/liquid-chrome/")).toBeNull();
-    expect(kitIdFromPath("/animations/gold-foil-ticket/")).toBeNull();
-    expect(kitPath("holo-coupon", "/components/")).toBe("/components/holo-coupon/");
-    expect(kitPath("holo-coupon", "/kinetixUI/animations/liquid-chrome/")).toBe("/kinetixUI/components/holo-coupon/");
+    expect(kitIdFromPath("/animations/darkroom-tray/")).toBeNull();
+    expect(kitPath("cassette-deck", "/components/")).toBe("/components/cassette-deck/");
+    expect(kitPath("cassette-deck", "/kinetixUI/animations/liquid-chrome/")).toBe("/kinetixUI/components/cassette-deck/");
   });
 });

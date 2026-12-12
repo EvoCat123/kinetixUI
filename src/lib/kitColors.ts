@@ -87,8 +87,6 @@ export const KIT_PRESETS: { id: KitPresetId; name: string }[] = [
 
 /** Each component's colours' roles, by component name. A colour with no role keeps its own colour. */
 export const KIT_COLOR_ROLES: Record<string, Record<string, KitColorRole>> = {
-  GoldFoilTicket: { backdrop: "bg", paper: "keep", foil: "main", banner: "deep", badges: "deep" },
-  ComicBalloons: { sky: "deep", cat: "light", robot: "main", balloon: "keep", caption: "light" },
   // The blades take the deep colour, so they stay tinted metal rather than going bright.
   ApertureIris: { backdrop: "bg", blades: "deep", body: "keep" },
   DarkroomTray: { backdrop: "bg", safelight: "main", timer: "main" },
@@ -97,19 +95,10 @@ export const KIT_COLOR_ROLES: Record<string, Record<string, KitColorRole>> = {
   ThermalCamera: { cold: "bg", cool: "deep", warm: "deep", hot: "main", hottest: "light" },
   // A lit tabletop on near-black loses its light and shadows, so the table takes the deep colour.
   InstantClassic: { backdrop: "deep", body: "light", trim: "bg", paper: "keep", button: "main" },
-  WatchMovement: { backdrop: "bg", strap: "main", case: "keep", dial: "keep", blueprint: "deep" },
-  // The X-ray screen keeps its navy, so it doesn't melt into a near-black wall.
-  LuggageScan: { wall: "bg", suitcase: "deep", screen: "keep", lens: "main" },
-  // The accent is also text on white paper, so it takes the deep colour: the main ones read poorly there.
-  HoloCoupon: { backdrop: "bg", paper: "keep", accent: "deep", ink: "keep" },
-  TideClock: { backdrop: "bg", sky: "main", sea: "deep", frame: "keep" },
   CassetteDeck: { backdrop: "bg", body: "keep", label: "light", ink: "deep", tape: "deep" },
   ReelToReel: { backdrop: "bg", body: "deep", reels: "keep", tape: "keep", meters: "light" },
   LiquidCrystal: { surface: "bg", cool: "deep", warm: "main", hot: "light", light: "keep" },
   FridgePoetry: { door: "main", magnets: "light", ink: "keep" },
-  // Sand stays sand; the night around it changes.
-  DuneNight: { backdrop: "bg", sky: "bg", horizon: "deep", sand: "keep" },
-  GooeyMessenger: { backdrop: "bg", received: "light", sent: "deep", accent: "main" },
   IronFilings: { paper: "light", filings: "deep", north: "main", south: "keep" },
 };
 

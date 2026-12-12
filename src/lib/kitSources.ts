@@ -3,14 +3,8 @@
  * component. The files come from scripts/gen-component-source.mjs.
  */
 const SOURCES: Record<string, () => Promise<{ source: string }>> = {
-  GoldFoilTicket: () => import("@/generated/kit/GoldFoilTicket"),
-  HoloCoupon: () => import("@/generated/kit/HoloCoupon"),
-  LuggageScan: () => import("@/generated/kit/LuggageScan"),
-  WatchMovement: () => import("@/generated/kit/WatchMovement"),
   InstantClassic: () => import("@/generated/kit/InstantClassic"),
   DarkroomTray: () => import("@/generated/kit/DarkroomTray"),
-  GooeyMessenger: () => import("@/generated/kit/GooeyMessenger"),
-  ComicBalloons: () => import("@/generated/kit/ComicBalloons"),
   ApertureIris: () => import("@/generated/kit/ApertureIris"),
   LouvreBlinds: () => import("@/generated/kit/LouvreBlinds"),
   CassetteDeck: () => import("@/generated/kit/CassetteDeck"),
@@ -19,8 +13,6 @@ const SOURCES: Record<string, () => Promise<{ source: string }>> = {
   LiquidCrystal: () => import("@/generated/kit/LiquidCrystal"),
   FridgePoetry: () => import("@/generated/kit/FridgePoetry"),
   IronFilings: () => import("@/generated/kit/IronFilings"),
-  DuneNight: () => import("@/generated/kit/DuneNight"),
-  TideClock: () => import("@/generated/kit/TideClock"),
 };
 
 export const KIT_SOURCE_NAMES = Object.keys(SOURCES);
