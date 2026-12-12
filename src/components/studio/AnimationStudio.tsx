@@ -642,11 +642,15 @@ export function AnimationStudio() {
               </div>
 
               <div className="mt-5">
-                <div ref={animGridRef} hidden={results.length === 0}>
-                  <h2 className="text-[24px] font-semibold tracking-[-0.025em] text-white sm:text-[28px]">Animations</h2>
+                {/* One heading over every card: the animations, then the interactive ones in the same grid. */}
+                <div hidden={shownCount === 0}>
+                  <h2 className="text-[24px] font-semibold tracking-[-0.025em] text-white sm:text-[28px]">Components</h2>
                   <p className="mb-5 mt-1.5 max-w-xl text-[14px] leading-relaxed text-zinc-400">
-                    Live GPU shaders. Hover one to play it, or open it to tune it.
+                    Hover an animation to play it, or try an interactive one right here. Open any of them to change its
+                    colours and copy it.
                   </p>
+                </div>
+                <div ref={animGridRef} hidden={results.length === 0}>
                   <AnimationGallery
                     animations={ANIMATIONS}
                     visible={resultIds}
@@ -655,7 +659,7 @@ export function AnimationStudio() {
                     live={animsNear || inStudio}
                   />
                 </div>
-                <div className={results.length > 0 && kitResults.length > 0 ? "mt-14 sm:mt-16" : ""}>
+                <div className={results.length > 0 && kitResults.length > 0 ? "mt-4 sm:mt-5" : ""}>
                   <KitGallery visible={kitIds} looks={kitLooks} onOpen={openKit} />
                 </div>
                 {shownCount === 0 && (
