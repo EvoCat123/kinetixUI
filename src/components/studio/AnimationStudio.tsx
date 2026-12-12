@@ -46,7 +46,7 @@ import { textOn } from "@/lib/color";
 import { copyText } from "@/lib/copyText";
 import { useEdgeGlow } from "@/lib/edgeGlow";
 import { readFavorites, writeFavorites } from "@/lib/favorites";
-import { KIT_DEMOS, KIT_SEARCH_ITEMS, KIT_SECTIONS } from "@/lib/kit";
+import { KIT_DEMOS, KIT_SEARCH_ITEMS } from "@/lib/kit";
 import { exitNativeFullscreen, fullscreenElement, requestNativeFullscreen } from "@/lib/fullscreen";
 import { DEFAULT_HOME_ACCENT, onHomeAccentChange, readHomeAccent } from "@/lib/homeAccent";
 import { stillValues } from "@/lib/hoverPlay";
@@ -69,7 +69,8 @@ const KitGallery = dynamic(() => import("@/components/KitGallery").then((m) => m
 
 /** The filter pills after "All": the animations, then each kind of interactive component. */
 const ANIMATIONS_PILL = "Animations";
-const CATEGORIES = [ANIMATIONS_PILL, ...KIT_SECTIONS.map((s) => s.title)];
+const INTERACTIVE_PILL = "Interactive";
+const CATEGORIES = [ANIMATIONS_PILL, INTERACTIVE_PILL];
 /** Everything in the gallery: the animations and the interactive components. */
 const TOTAL = ANIMATIONS.length + KIT_DEMOS.length;
 
@@ -136,7 +137,7 @@ export function AnimationStudio() {
     [searched, category]
   );
   const kitResults = useMemo(
-    () => (category === null ? searchedKit : searchedKit.filter((k) => k.category === category)),
+    () => (category === null || category === INTERACTIVE_PILL ? searchedKit : []),
     [searchedKit, category]
   );
   const resultIds = useMemo(() => new Set(results.map((a) => a.id)), [results]);
@@ -144,11 +145,10 @@ export function AnimationStudio() {
   const shownCount = results.length + kitResults.length;
   const filtering = query.trim() !== "" || category !== null;
   /** How many of the search's matches each pill holds. */
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { [ANIMATIONS_PILL]: searched.length };
-    for (const k of searchedKit) counts[k.category] = (counts[k.category] ?? 0) + 1;
-    return counts;
-  }, [searched, searchedKit]);
+  const categoryCounts = useMemo<Record<string, number>>(
+    () => ({ [ANIMATIONS_PILL]: searched.length, [INTERACTIVE_PILL]: searchedKit.length }),
+    [searched, searchedKit]
+  );
   const noMatch = `Nothing ${category ? `in ${category} ` : ""}matches${query.trim() ? ` “${query.trim()}”` : ""}.`;
   const showAll = () => {
     setQuery("");
@@ -511,7 +511,6 @@ export function AnimationStudio() {
                         className="relative flex h-10 items-center gap-3 rounded-xl px-3 text-zinc-300 transition-colors hover:bg-white/[0.04] hover:text-white active:scale-[0.98]"
                       >
                         <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{k.name}</span>
-                        <span className="shrink-0 text-[11px] text-zinc-600">{k.category}</span>
                       </a>
                     </li>
                   ))}
@@ -574,7 +573,7 @@ export function AnimationStudio() {
                 </p>
               </div>
 
-              {/* Pills: narrow the cards to the animations or one kind of component, together with the search. */}
+              {/* Pills: narrow the cards to the animations or the interactive components, together with the search. */}
               <div
                 role="group"
                 aria-label="Filter by category"
