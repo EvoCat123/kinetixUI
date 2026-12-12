@@ -1,27 +1,39 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { KinetixShader } from "@/components/KinetixShader";
 import { SiteHeader } from "@/components/SiteHeader";
-import { ANIMATIONS, ANIMATION_MAP, defaultConfig, toShaderValues } from "@/lib/animations";
+import { ANIMATIONS } from "@/lib/animations";
 import { DEFAULT_HOME_ACCENT } from "@/lib/homeAccent";
+import { HOME_SCENES } from "@/lib/homeScenes";
 import { KIT_DEMOS } from "@/lib/kit";
-
-/** The homepage hero: Cherry Blossom as it comes, Sakura colours and its own defaults. */
-const BLOSSOM = ANIMATION_MAP["cherry-blossom"];
-const BLOSSOM_VALUES = toShaderValues(BLOSSOM, defaultConfig(BLOSSOM));
+import { WinterLayer } from "@/components/WinterLayer";
 
 /** Every animation and interactive component on the Components page. */
 const LIVE_PIECES = ANIMATIONS.length + KIT_DEMOS.length;
 
 export default function HomePage() {
+  const [sceneId, setSceneId] = useState(HOME_SCENES[0].id);
+  const scene = HOME_SCENES.find((s) => s.id === sceneId) ?? HOME_SCENES[0];
+
   return (
     <div className="relative min-h-screen bg-[#120F16] text-zinc-100">
       {/* Hero: Cherry Blossom fills the first screen, with the headline over it. */}
       <section className="relative h-[100svh] min-h-[560px] overflow-hidden">
-        <KinetixShader frag={BLOSSOM.frag} values={BLOSSOM_VALUES} className="absolute inset-0" />
+        <KinetixShader frag={scene.frag} values={scene.values} className="absolute inset-0" />
+        {/* A short dip through the page colour, so switching scenes fades instead of jumping. */}
+        <AnimatePresence initial={false}>
+          <motion.div
+            key={scene.id}
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none absolute inset-0 bg-[#120F16]"
+          />
+        </AnimatePresence>
         {/* A soft shade behind the words, so bright petals drifting past never make them hard to read. */}
         <div
           className="pointer-events-none absolute inset-0"
@@ -57,7 +69,53 @@ export default function HomePage() {
             </Link>
           </motion.div>
         </div>
+
+        {/* Scene switcher: a frosted row of the hero's scenes, above the snow piles. */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute inset-x-0 bottom-[clamp(76px,11vh,112px)] z-30 flex justify-center px-3"
+        >
+          <div
+            role="radiogroup"
+            aria-label="Background scene"
+            className="flex max-w-full flex-wrap justify-center gap-1 rounded-[22px] border border-white/10 bg-[#140A10]/45 p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl sm:flex-nowrap sm:rounded-full"
+          >
+            {HOME_SCENES.map((s) => {
+              const active = s.id === scene.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setSceneId(s.id)}
+                  className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] transition-colors active:scale-[0.97] ${
+                    active ? "text-black" : "text-zinc-300 hover:text-white"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="scene-pill"
+                      className="absolute inset-0 rounded-full bg-white"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span
+                    aria-hidden
+                    className="relative h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/20"
+                    style={{ background: `linear-gradient(135deg, ${s.values.colors[0]}, ${s.values.colors[1]})` }}
+                  />
+                  <span className="relative whitespace-nowrap font-medium">{s.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
       </section>
+
+      <WinterLayer />
     </div>
   );
 }

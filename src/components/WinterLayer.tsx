@@ -19,7 +19,26 @@ interface Flake {
   sway: number;
 }
 
-/** Light snow falling over the whole page. Draws nothing for visitors who ask for reduced motion. */
+/** A soft round flake, drawn once and stamped for every flake so each frame stays cheap. */
+function makeFlakeSprite(): HTMLCanvasElement {
+  const size = 64;
+  const sprite = document.createElement("canvas");
+  sprite.width = size;
+  sprite.height = size;
+  const g = sprite.getContext("2d");
+  if (g) {
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.35, "rgba(246,248,255,0.95)");
+    grad.addColorStop(0.6, "rgba(230,236,255,0.35)");
+    grad.addColorStop(1, "rgba(230,236,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  return sprite;
+}
+
+/** Snow falling over the homepage. Draws nothing for visitors who ask for reduced motion. */
 function Snowfall() {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
@@ -29,19 +48,21 @@ function Snowfall() {
     if (!canvas || !ctx) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+    const sprite = makeFlakeSprite();
     let flakes: Flake[] = [];
     let w = 0;
     let h = 0;
     const make = (y: number): Flake => {
-      const z = Math.random();
+      // Most flakes are small and far; a few big soft ones drift close to the screen.
+      const z = Math.pow(Math.random(), 1.6);
       return {
-        x: Math.random() * w,
+        x: Math.random() * (w + 80) - 40,
         y,
         z,
-        r: 0.6 + z * 1.8,
-        vy: 18 + z * 42,
+        r: 1.6 + z * 5.4,
+        vy: 26 + z * 70,
         phase: Math.random() * Math.PI * 2,
-        sway: 8 + Math.random() * 18,
+        sway: 10 + Math.random() * 26,
       };
     };
     const resize = () => {
@@ -51,7 +72,7 @@ function Snowfall() {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(110, (w * h) / 16000));
+      const count = Math.round(Math.min(220, Math.max(70, (w * h) / 7500)));
       flakes = Array.from({ length: count }, () => make(Math.random() * h));
     };
     resize();
@@ -59,19 +80,24 @@ function Snowfall() {
 
     let raf = 0;
     let last = performance.now();
+    let t = 0;
     const tick = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      t += dt;
+      // A light breeze that slowly comes and goes, pushing near flakes more than far ones.
+      const wind = Math.sin(t * 0.23) * 14 + Math.sin(t * 0.61) * 6;
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#f1f4ff";
       for (const f of flakes) {
         f.y += f.vy * dt;
+        f.x += wind * (0.4 + f.z) * dt;
         f.phase += dt * (0.6 + f.z);
-        if (f.y > h + 6) Object.assign(f, make(-6));
-        ctx.globalAlpha = 0.35 + f.z * 0.5;
-        ctx.beginPath();
-        ctx.arc(f.x + Math.sin(f.phase) * f.sway, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (f.y > h + 10) Object.assign(f, make(-10));
+        if (f.x < -50) f.x += w + 100;
+        else if (f.x > w + 50) f.x -= w + 100;
+        const d = f.r * 2;
+        ctx.globalAlpha = 0.45 + f.z * 0.5;
+        ctx.drawImage(sprite, f.x + Math.sin(f.phase) * f.sway - f.r, f.y - f.r, d, d);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -162,7 +188,7 @@ function SnowPile({ side }: { side: "left" | "right" }) {
   );
 }
 
-/** The winter look on every page: snow falling over everything and piled in both bottom corners. */
+/** The homepage's winter look: snow falling over everything and piled in both bottom corners. */
 export function WinterLayer() {
   const on = useSnowOn();
   if (!on) return null;

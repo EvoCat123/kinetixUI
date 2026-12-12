@@ -27,7 +27,7 @@ interface SiteHeaderProps {
   glass?: boolean;
 }
 
-/** Switches the falling snow and the snow piles on and off, on every page. */
+/** Switches the homepage's falling snow and snow piles on and off. */
 function SnowToggle() {
   const on = useSnowOn();
   return (
@@ -104,7 +104,7 @@ export function SiteHeader({ current, accent, wide = false, full = false, glass 
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <SnowToggle />
+        {current === "home" && <SnowToggle />}
         <a
           href={GITHUB_URL}
           target="_blank"

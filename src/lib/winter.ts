@@ -10,7 +10,7 @@ export function readSnowOn(): boolean {
   }
 }
 
-/** Switches the snow on or off on every page, and remembers it for the next visit. */
+/** Switches the homepage snow on or off, and remembers it for the next visit. */
 export function writeSnowOn(on: boolean): void {
   try {
     window.localStorage.setItem(KEY, on ? "on" : "off");
