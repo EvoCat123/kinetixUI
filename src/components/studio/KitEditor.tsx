@@ -16,7 +16,6 @@ import {
   Palette,
   RotateCcw,
   Sparkles,
-  SwatchBook,
 } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
 import { isPlainClick } from "@/components/studio/AnimationGallery";
@@ -27,7 +26,6 @@ import { copyText } from "@/lib/copyText";
 import { exitNativeFullscreen, fullscreenElement, requestNativeFullscreen } from "@/lib/fullscreen";
 import { KIT_DEMOS, kitDemo, kitSectionOf } from "@/lib/kit";
 import {
-  KIT_PRESETS,
   decodeKitColors,
   encodeKitColors,
   kitColorLabel,
@@ -37,7 +35,6 @@ import {
 } from "@/lib/kitColors";
 import { buildKitAiPrompt, buildKitComponent } from "@/lib/kitExport";
 import { loadKitSource } from "@/lib/kitSources";
-import { THEME_MAP } from "@/lib/themes";
 
 const SURFACE = "bg-[#18141d]";
 const EDGE = "border-[#a78bfa]/[0.1]";
@@ -382,17 +379,13 @@ export function KitEditor({
         <div className="flex items-center justify-between pb-3 pl-0.5">
           <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
             <Palette className="h-3.5 w-3.5" />
-            <span>
-              Colours <span className="text-zinc-600">·</span>{" "}
-              <span className="text-zinc-200">{KIT_PRESETS.find((p) => p.id === preset)?.name}</span>
-              {edited && <span className="text-zinc-500"> (edited)</span>}
-            </span>
+            Colours
           </span>
           <button
             type="button"
             onClick={() => applyPreset(preset)}
             disabled={!edited}
-            title="Back to the preset's colours"
+            title="Back to the original colours"
             className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
           >
             <RotateCcw className="h-3 w-3" />
@@ -402,8 +395,7 @@ export function KitEditor({
 
         <div
           aria-label="Colour to change"
-          className="grid gap-1.5"
-          style={{ gridTemplateColumns: `repeat(${Object.keys(defaults).length}, minmax(0, 1fr))` }}
+          className="flex flex-wrap gap-1.5"
         >
           {Object.keys(defaults).map((key) => {
             const on = key === slot;
@@ -415,22 +407,16 @@ export function KitEditor({
                 onClick={() => setSlot(on ? null : key)}
                 aria-expanded={on}
                 aria-controls="kit-colour-editor"
-                title={`${on ? "Close" : "Change"} ${kitColorLabel(key)} ${colors[key]}`}
-                className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-0.5 pb-2 pt-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
+                aria-label={`${on ? "Close" : "Change"} ${kitColorLabel(key)} colour, ${colors[key]}`}
+                title={colors[key]}
+                className={`flex items-center rounded-lg border p-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
                   on ? "border-white/25 bg-white/[0.08]" : "border-white/[0.06] bg-black/30 hover:border-white/15 hover:bg-white/[0.03]"
                 }`}
               >
                 <span
-                  className="h-7 w-[calc(100%-4px)] rounded-lg ring-1 ring-inset ring-white/15 sm:w-full"
+                  className="h-6 w-10 rounded-md ring-1 ring-inset ring-white/15"
                   style={{ backgroundColor: colors[key] }}
                 />
-                <span
-                  className={`max-w-full truncate font-mono text-[9px] uppercase sm:text-[9.5px] sm:tracking-wide ${
-                    on ? "text-white" : "text-zinc-400"
-                  }`}
-                >
-                  {kitColorLabel(key)}
-                </span>
               </button>
             );
           })}
@@ -456,51 +442,6 @@ export function KitEditor({
             </motion.div>
           )}
         </AnimatePresence>
-      </section>
-
-      {/* Presets: the component's own colours, or one of the site's themes. */}
-      <section aria-label="Presets" data-edge="box" className={`relative mt-4 rounded-[18px] border ${EDGE} ${SURFACE} lg:mt-5`}>
-        <div className="flex h-11 items-center gap-2 px-3.5 text-[12px] font-medium text-zinc-400">
-          <SwatchBook className="h-3.5 w-3.5" />
-          Presets
-        </div>
-        <div className="grid gap-1 px-2 pb-2 md:grid-cols-2 md:gap-x-2">
-          {KIT_PRESETS.map((p) => {
-            const active = preset === p.id;
-            const row = active ? colors : kitPresetColors(demo.componentName, defaults, p.id);
-            const dots = p.id === "original" ? Object.values(row).slice(0, 4) : [...THEME_MAP[p.id].colors];
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => applyPreset(p.id)}
-                aria-pressed={active}
-                className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors active:scale-[0.99] ${
-                  active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="kit-active-preset"
-                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                    className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.07]"
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-3">
-                  <span className="flex items-center -space-x-1">
-                    {dots.map((hex, i) => (
-                      <span key={i} className="h-3.5 w-3.5 rounded-full ring-1 ring-black/60" style={{ backgroundColor: hex }} />
-                    ))}
-                  </span>
-                  <span className="text-[13px] font-medium">{p.name}</span>
-                </span>
-                <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
-                  {active && edited ? "edited" : p.id === "original" ? "as it comes" : THEME_MAP[p.id].colors[1]}
-                </span>
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       {/* Code */}

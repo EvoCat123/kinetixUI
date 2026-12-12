@@ -83,7 +83,7 @@ export function SiteHeader({ current, accent, wide = false, full = false, glass 
         aria-label="Sections"
         className="order-last -mx-5 -my-2 w-[calc(100%+2.5rem)] overflow-x-auto px-5 py-2 [scrollbar-width:none] sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8 md:order-none md:m-0 md:mr-auto md:w-auto md:overflow-visible md:p-0"
       >
-        <ul className="flex items-center gap-5 whitespace-nowrap">
+        <ul className="flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
           {NAV_ITEMS.map((item) => {
             const active = current === item.id;
             return (
@@ -91,8 +91,8 @@ export function SiteHeader({ current, accent, wide = false, full = false, glass 
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`text-[13px] transition-colors active:opacity-70 ${HIT} ${
-                    active ? "text-white" : "text-zinc-400 hover:text-white"
+                  className={`flex h-11 items-center rounded-xl px-4 text-[17px] font-semibold transition-colors active:scale-[0.97] ${
+                    active ? "bg-white/[0.12] text-white" : "text-zinc-300 hover:bg-white/[0.06] hover:text-white"
                   }`}
                 >
                   {item.label}
