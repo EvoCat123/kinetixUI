@@ -10,6 +10,7 @@ import { DuneNight } from "@/components/kit/DuneNight";
 import { FridgePoetry } from "@/components/kit/FridgePoetry";
 import { GoldFoilTicket } from "@/components/kit/GoldFoilTicket";
 import { GooeyMessenger } from "@/components/kit/GooeyMessenger";
+import { Rating } from "@/components/Rating";
 import { HoloCoupon } from "@/components/kit/HoloCoupon";
 import { InstantClassic } from "@/components/kit/InstantClassic";
 import { IronFilings } from "@/components/kit/IronFilings";
@@ -120,8 +121,8 @@ const KitAccent = createContext(DEFAULT_HOME_ACCENT);
 type CopyTarget = "code" | "ai";
 
 /**
- * A live component in a card shaped like an animation card: the component on top, its name underneath, with buttons
- * to copy it or start it over.
+ * A live component in a card shaped like an animation card: the component on top, then its name with its score
+ * opposite, and buttons to start it over or copy it underneath.
  */
 function KitCard({ id, children }: { id: string; children: ReactNode }) {
   const demo = kitDemo(id);
@@ -174,12 +175,15 @@ function KitCard({ id, children }: { id: string; children: ReactNode }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 px-2.5 pb-2 pt-3">
-        <h3 className="mr-auto flex min-w-0 items-center gap-2 text-[18px] font-semibold tracking-[-0.01em] text-white">
-          <span className="truncate">{demo.name}</span>
-          {demo.sound && <Volume2 className="h-4 w-4 shrink-0 text-zinc-500" aria-label="Plays sound" />}
-        </h3>
-        <div className="flex items-center gap-2">
+      <div className="px-2.5 pb-2 pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="flex min-w-0 items-center gap-2 text-[18px] font-semibold tracking-[-0.01em] text-white">
+            <span className="truncate">{demo.name}</span>
+            {demo.sound && <Volume2 className="h-4 w-4 shrink-0 text-zinc-500" aria-label="Plays sound" />}
+          </h3>
+          <Rating id={demo.id} />
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           {demo.resettable && (
             <button
               type="button"
