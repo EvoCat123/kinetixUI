@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { animationCategories, inCategory, searchAnimations } from "@/lib/animationSearch";
 import { ANIMATIONS, defaultConfig, toShaderValues } from "@/lib/animations";
-import { BOX_REACH, LINE_REACH, edgeStrength } from "@/lib/edgeGlow";
+import { BOX_REACH, LINE_REACH, NEAREST_INSET, edgeStrength, glowPoint } from "@/lib/edgeGlow";
 import { DEFAULT_HOME_ACCENT, readHomeAccent, writeHomeAccent } from "@/lib/homeAccent";
 import { stillValues } from "@/lib/hoverPlay";
 
@@ -82,6 +82,26 @@ describe("edgeStrength", () => {
 
   it("leaves an element with no size dark", () => {
     expect(edgeStrength("box", { left: 0, top: 0, width: 0, height: 0 }, 0, 0)).toBe(0);
+  });
+});
+
+describe("glowPoint", () => {
+  const card = { left: 100, top: 100, width: 500, height: 700 };
+
+  it("puts the stripe at the pointer on an ordinary box", () => {
+    expect(glowPoint(card, 350, 450, false)).toEqual({ x: 250, y: 350 });
+  });
+
+  it("moves a deep pointer straight to the nearest edge on a nearest box", () => {
+    // 100 from the left, 400 from the right, 250 from the top: the left edge lights, at the pointer's height.
+    expect(glowPoint(card, 200, 350, true)).toEqual({ x: NEAREST_INSET, y: 250 });
+    // 600 from the top, 100 from the bottom, 200+ from the sides: the bottom edge lights, below the pointer.
+    expect(glowPoint(card, 360, 700, true)).toEqual({ x: 260, y: 700 - NEAREST_INSET });
+  });
+
+  it("leaves a pointer already near an edge, or outside, where it is", () => {
+    expect(glowPoint(card, 120, 450, true)).toEqual({ x: 20, y: 350 });
+    expect(glowPoint(card, 80, 450, true)).toEqual({ x: -20, y: 350 });
   });
 });
 
