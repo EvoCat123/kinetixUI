@@ -9,6 +9,12 @@ import { writeSnowOn } from "@/lib/winter";
 
 const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
 
+/** Links to the sections under the homepage hero, shown in the header on the homepage only. */
+const HOME_SECTIONS = [
+  { label: "What's inside", href: "#whats-inside" },
+  { label: "Install", href: "#install" },
+];
+
 /** Grows the tap area of small header items to at least 44px without changing how they look. */
 const HIT = "relative after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']";
 
@@ -100,6 +106,18 @@ export function SiteHeader({ current, accent, wide = false, full = false, glass 
               </li>
             );
           })}
+          {/* The homepage's own sections, further down the same page. */}
+          {current === "home" &&
+            HOME_SECTIONS.map((s) => (
+              <li key={s.href}>
+                <a
+                  href={s.href}
+                  className={`text-[13px] text-zinc-400 transition-colors hover:text-white active:opacity-70 ${HIT}`}
+                >
+                  {s.label}
+                </a>
+              </li>
+            ))}
         </ul>
       </nav>
 

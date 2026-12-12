@@ -11,13 +11,23 @@ export interface HomeScene {
   name: string;
   frag: string;
   values: KxValues;
+  /** The scene's most telling colour. The sections under the hero take it, so the page matches the scene. */
+  accent: string;
 }
 
 /** The homepage's own scenes: [background, c1, c2, c3, c4] and the shader's three controls. Not on the Components page. */
-const scene = (id: string, name: string, frag: string, palette: string[], params: [number, number, number]): HomeScene => ({
+const scene = (
+  id: string,
+  name: string,
+  frag: string,
+  palette: string[],
+  params: [number, number, number],
+  accent: string
+): HomeScene => ({
   id,
   name,
   frag,
+  accent,
   values: {
     bg: palette[0],
     colors: palette.slice(1),
@@ -34,9 +44,9 @@ const BLOSSOM = ANIMATION_MAP["cherry-blossom"];
 
 /** Cherry Blossom first, as everyone sees it on arrival, then the four homepage-only scenes. */
 export const HOME_SCENES: HomeScene[] = [
-  { id: BLOSSOM.id, name: BLOSSOM.name, frag: BLOSSOM.frag, values: toShaderValues(BLOSSOM, defaultConfig(BLOSSOM)) },
-  scene("frozen-lake", "Frozen Lake", FROZEN_LAKE_FRAG, ["#040814", "#0a1326", "#7cc8ff", "#f2f7ff", "#2c4a86"], [1, 1, 1]),
-  scene("sky-lanterns", "Sky Lanterns", SKY_LANTERNS_FRAG, ["#0a0819", "#8a3350", "#f7a531", "#fff3d1", "#0a0612"], [0.55, 1, 1]),
-  scene("jellyfish-deep", "Jellyfish Deep", JELLYFISH_DEEP_FRAG, ["#01050c", "#0b4257", "#b08cff", "#fbd5ff", "#5fe3f5"], [0.55, 1, 1]),
-  scene("ringed-giant", "Ringed Giant", RINGED_GIANT_FRAG, ["#04030a", "#7c3519", "#f1cd9a", "#fff2da", "#6d8cff"], [1, 1, 1]),
+  { id: BLOSSOM.id, name: BLOSSOM.name, frag: BLOSSOM.frag, values: toShaderValues(BLOSSOM, defaultConfig(BLOSSOM)), accent: "#f472b6" },
+  scene("frozen-lake", "Frozen Lake", FROZEN_LAKE_FRAG, ["#040814", "#0a1326", "#7cc8ff", "#f2f7ff", "#2c4a86"], [1, 1, 1], "#7cc8ff"),
+  scene("sky-lanterns", "Sky Lanterns", SKY_LANTERNS_FRAG, ["#0a0819", "#8a3350", "#f7a531", "#fff3d1", "#0a0612"], [0.55, 1, 1], "#f7a531"),
+  scene("jellyfish-deep", "Jellyfish Deep", JELLYFISH_DEEP_FRAG, ["#01050c", "#0b4257", "#b08cff", "#fbd5ff", "#5fe3f5"], [0.55, 1, 1], "#b08cff"),
+  scene("ringed-giant", "Ringed Giant", RINGED_GIANT_FRAG, ["#04030a", "#7c3519", "#f1cd9a", "#fff2da", "#6d8cff"], [1, 1, 1], "#f1cd9a"),
 ];
