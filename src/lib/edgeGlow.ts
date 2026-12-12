@@ -17,7 +17,32 @@ export const BOX_REACH = 64;
 /** How close (px), left or right, the pointer has to come to a line. */
 export const LINE_REACH = 96;
 
+/** How far (px) in from the nearest edge the stripe sits on a `data-edge-nearest` box when the pointer is deeper in. */
+export const NEAREST_INSET = 40;
+
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
+
+/**
+ * Where the stripe is centred, relative to the box's top left: the pointer itself. With `nearest`, a pointer deeper
+ * inside the box than NEAREST_INSET is moved straight towards the edge closest to it, so a big card's border lights
+ * wherever the pointer is on it, not only near its edges.
+ */
+export function glowPoint(rect: EdgeRect, x: number, y: number, nearest: boolean): { x: number; y: number } {
+  let gx = x - rect.left;
+  let gy = y - rect.top;
+  if (!nearest || gx < 0 || gy < 0 || gx > rect.width || gy > rect.height) return { x: gx, y: gy };
+  const left = gx;
+  const right = rect.width - gx;
+  const top = gy;
+  const bottom = rect.height - gy;
+  const closest = Math.min(left, right, top, bottom);
+  if (closest <= NEAREST_INSET) return { x: gx, y: gy };
+  if (closest === left) gx = NEAREST_INSET;
+  else if (closest === right) gx = rect.width - NEAREST_INSET;
+  else if (closest === top) gy = NEAREST_INSET;
+  else gy = rect.height - NEAREST_INSET;
+  return { x: gx, y: gy };
+}
 
 /** How strongly an edge lights (0–1) for a pointer at (x, y), in the same coordinates as the rect. */
 export function edgeStrength(kind: EdgeKind, rect: EdgeRect, x: number, y: number): number {
@@ -34,7 +59,8 @@ export function edgeStrength(kind: EdgeKind, rect: EdgeRect, x: number, y: numbe
 
 /**
  * Lights the edge of every `[data-edge]` element inside `root` where the mouse is: a stripe of colour sits on the
- * border at the pointer and goes wherever it goes, and stays put when it stops. Its colour is the CSS variable
+ * border at the pointer and goes wherever it goes, and stays put when it stops. A box with `data-edge-nearest` also
+ * lights the edge nearest the pointer while it is anywhere inside (see glowPoint). Its colour is the CSS variable
  * `--kx-glow`. The styles are in globals.css. Touch and pen don't light anything.
  */
 export function useEdgeGlow(root: RefObject<HTMLElement | null>) {
@@ -56,8 +82,9 @@ export function useEdgeGlow(root: RefObject<HTMLElement | null>) {
         el.style.setProperty("--edge-on", on.toFixed(3));
         // Only move the stripe while it shows, so it fades out where the pointer left it.
         if (on > 0) {
-          el.style.setProperty("--edge-x", `${(x - r.left).toFixed(1)}px`);
-          el.style.setProperty("--edge-y", `${(y - r.top).toFixed(1)}px`);
+          const at = glowPoint(r, x, y, kind === "box" && el.hasAttribute("data-edge-nearest"));
+          el.style.setProperty("--edge-x", `${at.x.toFixed(1)}px`);
+          el.style.setProperty("--edge-y", `${at.y.toFixed(1)}px`);
         }
       });
     };

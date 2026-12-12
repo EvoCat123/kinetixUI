@@ -179,6 +179,8 @@ function KitCard({ id, children }: { id: string; children: ReactNode }) {
       ref={cardRef}
       id={demo.id}
       data-edge="box"
+      // The card is too big for the glow to reach its edges from the component in the middle, so the nearest edge lights.
+      data-edge-nearest=""
       className={`relative scroll-mt-6 flex-col rounded-[22px] ${shown ? "flex" : "hidden"} border border-[#a78bfa]/[0.1] bg-[#18141d] p-2.5 transition-[border-color,background-color] duration-200 hover:border-[#a78bfa]/[0.16] hover:bg-[#1c1722]`}
     >
       <div className="flex items-center gap-2.5 px-2 pb-3 pt-1.5">
