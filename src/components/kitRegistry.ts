@@ -1,8 +1,6 @@
 import type { ComponentType } from "react";
 import { ApertureIris, apertureIrisColors } from "@/components/kit/ApertureIris";
 import { DarkroomTray, darkroomTrayColors } from "@/components/kit/DarkroomTray";
-import { FridgePoetry, fridgePoetryColors } from "@/components/kit/FridgePoetry";
-import { InstantClassic, instantClassicColors } from "@/components/kit/InstantClassic";
 import { IronFilings, ironFilingsColors } from "@/components/kit/IronFilings";
 import { LiquidCrystal, liquidCrystalColors } from "@/components/kit/LiquidCrystal";
 import { LouvreBlinds, louvreBlindsColors } from "@/components/kit/LouvreBlinds";
@@ -16,12 +14,10 @@ export interface KitEntry {
 
 /** Every interactive component by id, in the gallery's order (a kind's two side by side). */
 export const KIT_REGISTRY: Record<string, KitEntry> = {
-  "instant-classic": { Component: InstantClassic, colors: instantClassicColors },
   "darkroom-tray": { Component: DarkroomTray, colors: darkroomTrayColors },
   "aperture-iris": { Component: ApertureIris, colors: apertureIrisColors },
   "louvre-blinds": { Component: LouvreBlinds, colors: louvreBlindsColors },
   "thermal-camera": { Component: ThermalCamera, colors: thermalCameraColors },
   "liquid-crystal": { Component: LiquidCrystal, colors: liquidCrystalColors },
-  "fridge-poetry": { Component: FridgePoetry, colors: fridgePoetryColors },
   "iron-filings": { Component: IronFilings, colors: ironFilingsColors },
 };

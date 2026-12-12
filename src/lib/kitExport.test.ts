@@ -11,14 +11,14 @@ const kitDir = new URL("../components/kit/", import.meta.url);
 const onDisk = (name: string) => readFileSync(new URL(`${name}.tsx`, kitDir), "utf8");
 
 describe("kit sections", () => {
-  it("are the four kinds of component, two components each", () => {
+  it("are the four kinds of component, one or two components each", () => {
     expect(KIT_SECTIONS.map((s) => s.title)).toEqual([
       "PolaroidDevelop",
       "ShutterCard",
       "HeatTouch",
       "MagnetBoard",
     ]);
-    for (const section of KIT_SECTIONS) expect(section.demos).toHaveLength(2);
+    for (const section of KIT_SECTIONS) expect([1, 2]).toContain(section.demos.length);
   });
 
   it("have unique ids and component names, each with a file, a copy loader and a card in the gallery", () => {

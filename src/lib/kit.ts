@@ -27,7 +27,8 @@ export interface KitSection {
   /** The kind in plain words, under each card's name and above a component's title ("Instant photo"). */
   kind: string;
   blurb: string;
-  demos: [KitDemo, KitDemo];
+  /** One or two. */
+  demos: KitDemo[];
 }
 
 export const KIT_SECTIONS: KitSection[] = [
@@ -37,15 +38,6 @@ export const KIT_SECTIONS: KitSection[] = [
     kind: "Instant photo",
     blurb: "A photo that develops in front of you.",
     demos: [
-      {
-        id: "instant-classic",
-        name: "Instant Classic",
-        componentName: "InstantClassic",
-        description:
-          "An instant photo slides out of the camera blank and develops over about eight seconds, from murky teal to warm full colour. Shaking it hurries it along.",
-        hint: "Click the camera, then drag the photo back and forth to shake it.",
-        webgl: true,
-      },
       {
         id: "darkroom-tray",
         name: "Darkroom Tray",
@@ -113,14 +105,6 @@ export const KIT_SECTIONS: KitSection[] = [
     kind: "Magnet board",
     blurb: "Things you can grab and move, held by magnets.",
     demos: [
-      {
-        id: "fridge-poetry",
-        name: "Fridge Poetry",
-        componentName: "FridgePoetry",
-        description:
-          "Word magnets on a fridge door. Drag them into a line; they tilt as you carry them and nudge the others out of the way.",
-        hint: "Drag the words around.",
-      },
       {
         id: "iron-filings",
         name: "Iron Filings",

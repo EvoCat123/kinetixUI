@@ -2,7 +2,6 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
 import { isPlainClick } from "@/components/studio/AnimationGallery";
 import { KIT_DEMOS, kitDemo, kitSectionOf } from "@/lib/kit";
@@ -37,7 +36,8 @@ export function KitGallery({ visible, looks, onOpen }: KitGalleryProps) {
 
 /**
  * A live component in a card shaped like an animation card: the component on top, then its name and its kind
- * underneath. The name opens its page, where its colours and the copy buttons are.
+ * underneath. A click anywhere on the card opens its page, where its colours and the copy buttons are; hovering still
+ * plays with the component, and a drag inside it (moving a magnet) stays a drag rather than opening the page.
  */
 function KitCard({
   id,
@@ -57,6 +57,7 @@ function KitCard({
   // WebGL ones run only while on screen, so the page stays under the browser's limit on WebGL canvases. The rest
   // start a little before they scroll into view and then stay, keeping whatever was done to them.
   const live = useOnScreen(stageRef, demo.webgl ? "80px 0px" : "600px 0px", !demo.webgl);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
 
   return (
     <article
@@ -64,7 +65,16 @@ function KitCard({
       data-edge="box"
       // The card is too big for the glow to reach its edges from the component in the middle, so the nearest edge lights.
       data-edge-nearest=""
-      className={`group relative scroll-mt-6 rounded-[22px] ${shown ? "block" : "hidden"} border border-[#a78bfa]/[0.1] bg-[#18141d] p-2.5 transition-[border-color,background-color] duration-200 hover:border-[#a78bfa]/[0.16] hover:bg-[#1c1722]`}
+      onPointerDown={(e) => {
+        downAt.current = { x: e.clientX, y: e.clientY };
+      }}
+      onClick={(e) => {
+        if (e.defaultPrevented || !isPlainClick(e)) return;
+        const d = downAt.current;
+        if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return;
+        onOpen(demo.id);
+      }}
+      className={`group relative cursor-pointer scroll-mt-6 rounded-[22px] ${shown ? "block" : "hidden"} border border-[#a78bfa]/[0.1] bg-[#18141d] p-2.5 transition-[border-color,background-color] duration-200 hover:border-[#a78bfa]/[0.16] hover:bg-[#1c1722]`}
     >
       {/* Where a link to this kind of component lands (/components/#polaroid-develop), a little above its first card. */}
       {section.demos[0].id === demo.id && (
@@ -89,10 +99,6 @@ function KitCard({
         <div className="flex items-center justify-between gap-3">
           <h3 className="flex min-w-0 items-center gap-2 text-[18px] font-semibold tracking-[-0.01em] text-white">
             <span className="truncate">{demo.name}</span>
-            <span className="flex shrink-0 items-center text-[12.5px] font-medium tracking-normal text-zinc-500 opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 -translate-x-1 group-focus-within:opacity-100 max-sm:hidden">
-              Open
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-            </span>
           </h3>
         </div>
         <p className="mt-1.5 text-[12px] font-medium uppercase tracking-[0.14em] text-zinc-400 transition-colors group-hover:text-zinc-300">
