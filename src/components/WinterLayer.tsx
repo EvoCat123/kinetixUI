@@ -78,6 +78,14 @@ function Snowfall() {
     resize();
     window.addEventListener("resize", resize);
 
+    // Full snow over the hero; thinner over the sections under it, so it never fights the words there.
+    const onScroll = () => {
+      const k = Math.min(1, Math.max(0, (window.scrollY - h * 0.35) / (h * 0.5)));
+      canvas.style.opacity = String(1 - k * 0.6);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
     let raf = 0;
     let last = performance.now();
     let t = 0;
@@ -114,6 +122,7 @@ function Snowfall() {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);

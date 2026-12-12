@@ -10,13 +10,6 @@
   box-sizing: border-box;
 }
 
-/* The homepage header's "What's inside" link glides down to its section. */
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
 /*
  * The glowing bubbles' colours (src/components/AuraOrb.tsx). Registered as colours so a scene change eases them
  * instead of jumping: an unregistered variable inside a gradient can't be animated.
@@ -36,12 +29,21 @@
   inherits: true;
   initial-value: #fb7185;
 }
+/* The colour the homepage hero fades into and the sections under it start from (src/app/page.tsx). */
+@property --kx-floor {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #120f16;
+}
+.kx-floor {
+  transition: --kx-floor 0.7s ease;
+}
 .kx-aura {
   transition: --b1 0.7s ease, --b2 0.7s ease, --b3 0.7s ease;
 }
 
 /* A bubble drifting slowly on its own, and its aura breathing. Still for people who ask for reduced motion. */
-@keyframes kx-drift {
+@keyframes kx-float {
   0%,
   100% {
     transform: translate3d(0, 0, 0);
@@ -67,9 +69,61 @@
 .kx-breathe {
   opacity: 0.75;
 }
+
+/* The homepage showcase (src/components/Showcase.tsx). Each uses its own property (translate, rotate) so it adds
+   to the element's Tailwind transform instead of replacing it. Still for reduced motion. */
+@keyframes kx-marquee {
+  to {
+    translate: -50% 0;
+  }
+}
+@keyframes kx-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -4px;
+  }
+}
+@keyframes kx-heat {
+  0%,
+  100% {
+    translate: -12px -10px;
+  }
+  25% {
+    translate: 12px -6px;
+  }
+  50% {
+    translate: 8px 12px;
+  }
+  75% {
+    translate: -10px 8px;
+  }
+}
+@keyframes kx-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .kx-drift {
-    animation: kx-drift 16s ease-in-out infinite;
+  .kx-marquee {
+    animation: kx-marquee 38s linear infinite;
+  }
+  .kx-bob {
+    animation: kx-bob 4.5s ease-in-out infinite;
+  }
+  .kx-heat {
+    animation: kx-heat 3.2s ease-in-out infinite;
+  }
+  .kx-rise {
+    animation: kx-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kx-float {
+    animation: kx-float 16s ease-in-out infinite;
   }
   .kx-breathe {
     animation: kx-breathe 9s ease-in-out infinite;
@@ -195,7 +249,10 @@ input[type="range"].kx-slider::-webkit-slider-thumb:hover {
   border-radius: 9999px;
 }
 
-/* Snow piles in the window's bottom corners (src/components/WinterLayer.tsx): little glints that come and go. */
+/*
+ * Snow piles in the window's bottom corners (src/components/WinterLayer.tsx): little glints that come and go.
+ * Nothing here may set transform on .kx-drift: the right pile is the left one flipped with a transform.
+ */
 .kx-drift {
   filter: drop-shadow(0 -4px 18px rgba(255, 220, 240, 0.12));
 }
