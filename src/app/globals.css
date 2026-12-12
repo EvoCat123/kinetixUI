@@ -10,6 +10,13 @@
   box-sizing: border-box;
 }
 
+/* The homepage header's "What's inside" and "Install" links glide down to their sections. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 html,
 body {
   background-color: #120f16;

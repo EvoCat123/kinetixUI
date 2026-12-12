@@ -11,7 +11,7 @@ import { DEFAULT_HOME_ACCENT } from "@/lib/homeAccent";
 import { HOME_SCENES } from "@/lib/homeScenes";
 import { KIT_DEMOS } from "@/lib/kit";
 import { WinterLayer } from "@/components/WinterLayer";
-import { InstallGuide, WhatsInside } from "@/components/HomeSections";
+import { HomeSections } from "@/components/HomeSections";
 
 /** Every animation and interactive component on the Components page. */
 const LIVE_PIECES = ANIMATIONS.length + KIT_DEMOS.length;
@@ -122,8 +122,7 @@ export default function HomePage() {
         </motion.div>
       </section>
 
-      <WhatsInside />
-      <InstallGuide />
+      <HomeSections accent={scene.accent} />
 
       <WinterLayer />
     </div>
