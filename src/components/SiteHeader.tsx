@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, GitBranch, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ArrowRight, GitBranch, SlidersHorizontal, Snowflake, Sparkles } from "lucide-react";
+import { useSnowOn } from "@/components/WinterLayer";
 import { textOn } from "@/lib/color";
 import { NAV_ITEMS, type NavId } from "@/lib/nav";
+import { writeSnowOn } from "@/lib/winter";
 
 const GITHUB_URL = "https://github.com/EvoCat123/kinetixUI";
 
@@ -23,9 +25,32 @@ interface SiteHeaderProps {
   wide?: boolean;
   /** Spread out to PAGE_EDGES, in line with the page under it (the homepage). */
   full?: boolean;
+  /** A frosted glass bar floating over the animation under it (the homepage hero). */
+  glass?: boolean;
 }
 
-export function SiteHeader({ current, accent, onTune, wide = false, full = false }: SiteHeaderProps) {
+/** Switches the falling snow and the snow piles on and off, on every page. */
+function SnowToggle() {
+  const on = useSnowOn();
+  return (
+    <button
+      type="button"
+      onClick={() => writeSnowOn(!on)}
+      aria-pressed={on}
+      aria-label={on ? "Turn the snow off" : "Turn the snow on"}
+      title={on ? "Turn the snow off" : "Turn the snow on"}
+      className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors active:scale-[0.97] ${
+        on
+          ? "border-white/20 bg-white/[0.09] text-white hover:bg-white/[0.14]"
+          : "border-white/10 bg-white/[0.03] text-zinc-500 hover:text-zinc-200"
+      }`}
+    >
+      <Snowflake className="h-4 w-4" />
+    </button>
+  );
+}
+
+export function SiteHeader({ current, accent, onTune, wide = false, full = false, glass = false }: SiteHeaderProps) {
   const primaryClass =
     "flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-all hover:brightness-110 active:scale-[0.97] sm:px-3.5";
   // The accent can be any colour someone picks, black included: keep the label readable on it.
@@ -33,8 +58,10 @@ export function SiteHeader({ current, accent, onTune, wide = false, full = false
 
   return (
     <header
-      className={`relative z-20 mx-auto flex flex-wrap items-center gap-x-5 gap-y-4 px-5 py-5 sm:px-8 md:flex-nowrap ${
-        full ? PAGE_EDGES : wide ? "max-w-none lg:px-5" : "max-w-[1220px]"
+      className={`relative z-20 mx-auto flex flex-wrap items-center gap-x-5 gap-y-4 md:flex-nowrap ${
+        glass
+          ? "w-full max-w-[1440px] rounded-2xl border border-white/10 bg-[#140A10]/40 px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:px-5"
+          : `px-5 py-5 sm:px-8 ${full ? PAGE_EDGES : wide ? "max-w-none lg:px-5" : "max-w-[1220px]"}`
       }`}
     >
       <div className="flex min-w-0 shrink-0 items-center gap-5">
@@ -79,6 +106,7 @@ export function SiteHeader({ current, accent, onTune, wide = false, full = false
       </nav>
 
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        <SnowToggle />
         <a
           href={GITHUB_URL}
           target="_blank"

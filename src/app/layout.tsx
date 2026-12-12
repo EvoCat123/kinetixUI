@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { WinterLayer } from "@/components/WinterLayer";
 
 export const metadata: Metadata = {
   title: "kinetixUI — Custom animations for projects people remember",
@@ -28,6 +29,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans bg-[#120F16] text-zinc-100 selection:bg-white/20">
         {children}
+        <WinterLayer />
       </body>
     </html>
   );

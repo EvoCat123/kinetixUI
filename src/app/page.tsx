@@ -11,10 +11,13 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { GradientWaves } from "@/components/GradientWaves";
+import { KinetixShader } from "@/components/KinetixShader";
 import { PAGE_EDGES, SiteHeader } from "@/components/SiteHeader";
 import { buildComponentSource, buildUsageSnippet, type WaveConfig } from "@/lib/exportCode";
+import { ANIMATIONS, ANIMATION_MAP, defaultConfig, toShaderValues } from "@/lib/animations";
 import { copyText } from "@/lib/copyText";
 import { writeHomeAccent } from "@/lib/homeAccent";
+import { KIT_DEMOS } from "@/lib/kit";
 import { THEME_MAP, ThemeId, WAVE_THEMES } from "@/lib/themes";
 
 type CodeTab = "component" | "usage";
@@ -33,7 +36,14 @@ const THEME_NAMES = `${WAVE_THEMES.slice(0, -1)
   .map((t) => t.name)
   .join(", ")}, and ${WAVE_THEMES[WAVE_THEMES.length - 1].name}`;
 
-/** Spelled out in the hero copy. */
+/** The homepage hero: Cherry Blossom as it comes, Sakura colours and its own defaults. */
+const BLOSSOM = ANIMATION_MAP["cherry-blossom"];
+const BLOSSOM_VALUES = toShaderValues(BLOSSOM, defaultConfig(BLOSSOM));
+
+/** Every animation and interactive component on the Components page. */
+const LIVE_PIECES = ANIMATIONS.length + KIT_DEMOS.length;
+
+/** Spelled out in the waves copy. */
 const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
 /** One line of the Hero.tsx preview: line number + indented code. */
@@ -155,65 +165,54 @@ export default function HomePage() {
 
   return (
     <div className="relative min-h-screen bg-[#120F16] text-zinc-100">
-      {/* Subtle top-right micro dot-matrix texture */}
-      <div
-        className="pointer-events-none fixed right-0 top-0 h-[420px] w-[520px] kinetix-dots opacity-45"
-        style={{
-          maskImage: "radial-gradient(ellipse at 75% 20%, black 0%, transparent 72%)",
-          WebkitMaskImage: "radial-gradient(ellipse at 75% 20%, black 0%, transparent 72%)",
-        }}
-      />
+      {/* Hero: Cherry Blossom fills the first screen, with the headline over it. */}
+      <section className="relative h-[100svh] min-h-[560px] overflow-hidden">
+        <KinetixShader frag={BLOSSOM.frag} values={BLOSSOM_VALUES} className="absolute inset-0" />
+        {/* A soft shade behind the words, so bright petals drifting past never make them hard to read. */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ background: "radial-gradient(ellipse 46% 34% at 50% 50%, rgba(10,4,8,0.5), transparent 70%)" }}
+        />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-[#120F16]" />
 
-      <SiteHeader current="home" accent={colors[1]} onTune={focusTuner} full />
+        <div className="absolute inset-x-0 top-0 z-20 px-3 pt-3 sm:px-5 sm:pt-4">
+          <SiteHeader current="home" accent={colors[1]} onTune={focusTuner} glass />
+        </div>
 
-      {/* Main Editorial Hero */}
-      <main className="relative z-10 pb-16 pt-2 sm:pt-4">
-        <div className={`${PAGE_EDGES} flex flex-col justify-between gap-6 lg:flex-row lg:items-end`}>
-          <div className="max-w-3xl">
+        <div className="pointer-events-none relative z-10 flex h-full flex-col items-center justify-center px-6 text-center">
+          <motion.h1
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="text-[40px] font-bold leading-[1.04] tracking-[-0.04em] text-white [text-shadow:0_2px_40px_rgba(0,0,0,0.5)] sm:text-[60px] lg:text-[80px]"
+          >
+            Custom animations for <br className="hidden sm:block" />
+            projects people remember.
+          </motion.h1>
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+          >
             <Link
               href="/components/"
-              className="group mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pl-1.5 pr-3 text-xs text-zinc-300 transition-colors hover:border-white/20 hover:bg-white/[0.07] hover:text-white active:scale-[0.98]"
+              className="group pointer-events-auto mt-8 inline-flex h-[50px] items-center gap-2 rounded-full bg-white px-6 text-[15px] font-medium text-black shadow-[0_10px_40px_rgba(0,0,0,0.35)] transition-transform hover:-translate-y-px active:scale-[0.98]"
             >
-              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-black">Live</span>
-              <span>{WAVE_THEMES.length} themes · 12+ GPU animations</span>
-              <ArrowRight className="h-3 w-3 text-zinc-500 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-300" />
+              Explore {LIVE_PIECES} Live Pieces
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
+          </motion.div>
+        </div>
+      </section>
 
-            <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.035em] text-white sm:text-[56px]">
-              Custom animations for <br className="hidden sm:block" />
-              projects people remember.
-            </h1>
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={focusTuner}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-medium text-black transition-transform hover:bg-zinc-200 active:scale-[0.98]"
-              >
-                Customize colors
-                <ArrowRight className="h-4 w-4" />
-              </button>
-              <a
-                href="https://github.com/EvoCat123/kinetixUI"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-5 py-2.5 text-sm font-medium text-zinc-200 transition-colors hover:border-white/25 hover:bg-white/[0.08]"
-              >
-                Star on GitHub
-              </a>
-            </div>
-          </div>
-
-          <p className="max-w-xs text-[13.5px] leading-relaxed text-zinc-400 lg:pb-1">
+      {/* Gradient Waves: tune the colours, then copy the component */}
+      <main className="relative z-10 pb-16 pt-10 sm:pt-14">
+        <div className={`${PAGE_EDGES} flex flex-col justify-between gap-4 lg:flex-row lg:items-end`}>
+          <h2 className="text-2xl font-semibold tracking-[-0.03em] text-white sm:text-[32px]">Gradient Waves</h2>
+          <p className="max-w-md text-[13.5px] leading-relaxed text-zinc-400 lg:pb-1">
             Sculpted WebGL waves in {COUNT_WORDS[WAVE_THEMES.length] ?? WAVE_THEMES.length} live color themes,{" "}
-            <span className="text-zinc-200">{THEME_NAMES}</span>, plus{" "}
-            <Link
-              href="/components/"
-              className="text-zinc-200 underline decoration-white/25 underline-offset-4 transition-colors hover:text-white hover:decoration-white/60"
-            >
-              12+ GPU animations
-            </Link>
-            . Tune them yourself, then copy a component that works the moment you paste it.
+            <span className="text-zinc-200">{THEME_NAMES}</span>. Tune them yourself, then copy a component that works
+            the moment you paste it.
           </p>
         </div>
 
