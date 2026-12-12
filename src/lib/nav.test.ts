@@ -9,8 +9,8 @@ const pageRoots = [appDir, ...readdirSync(appDir).filter((d) => /^\(.+\)$/.test(
 const hasPage = (href: string) => pageRoots.some((root) => existsSync(`${root}${href}page.tsx`));
 
 describe("NAV_ITEMS", () => {
-  it("is Components (every animation and interactive component in one gallery), then the Lab", () => {
-    expect(NAV_ITEMS.map((n) => n.label)).toEqual(["Components", "Lab"]);
+  it("is Components (every animation and interactive component in one gallery), the Lab, then Docs", () => {
+    expect(NAV_ITEMS.map((n) => n.label)).toEqual(["Components", "Lab", "Docs"]);
   });
 
   it("links only to pages that exist, so no header link is a 404", () => {

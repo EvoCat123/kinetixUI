@@ -10,10 +10,69 @@
   box-sizing: border-box;
 }
 
-/* The homepage header's "What's inside" and "Install" links glide down to their sections. */
+/* The homepage header's "What's inside" link glides down to its section. */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+}
+
+/*
+ * The glowing bubbles' colours (src/components/AuraOrb.tsx). Registered as colours so a scene change eases them
+ * instead of jumping: an unregistered variable inside a gradient can't be animated.
+ */
+@property --b1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f472b6;
+}
+@property --b2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #a78bfa;
+}
+@property --b3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fb7185;
+}
+.kx-aura {
+  transition: --b1 0.7s ease, --b2 0.7s ease, --b3 0.7s ease;
+}
+
+/* A bubble drifting slowly on its own, and its aura breathing. Still for people who ask for reduced motion. */
+@keyframes kx-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  33% {
+    transform: translate3d(7px, -11px, 0);
+  }
+  66% {
+    transform: translate3d(-6px, 5px, 0);
+  }
+}
+@keyframes kx-breathe {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.07);
+  }
+}
+.kx-breathe {
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kx-drift {
+    animation: kx-drift 16s ease-in-out infinite;
+  }
+  .kx-breathe {
+    animation: kx-breathe 9s ease-in-out infinite;
   }
 }
 
