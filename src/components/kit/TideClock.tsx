@@ -7,20 +7,38 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, type Kit, type KitApi, type KitViewGL } from "@/lib/kitRuntime";
+import { kitClamp, kitGl, kitMount, kitShade, type Kit, type KitApi, type KitViewGL } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const tideClockColors = {
+  /** The dark room behind the monitor. */
+  backdrop: "#1b1826",
+  /** The sky at midday; the sky at every other hour is tinted to match. */
+  sky: "#1f62c4",
+  /** The sea at midday; the sea at every other hour is tinted to match. */
+  sea: "#0f467f",
+  /** The monitor's metal rim and stand. */
+  frame: "#c8cace",
+};
+export type TideClockColors = typeof tideClockColors;
 
 export interface TideClockProps {
+  /** Change any of its colours; the rest keep their defaults (see tideClockColors). */
+  colors?: Partial<TideClockColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function TideClock({ className, style }: TideClockProps) {
+export function TideClock({ colors, className, style }: TideClockProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...tideClockColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => tideClock(kit));
-  }, []);
+    const c = JSON.parse(palette) as TideClockColors;
+    return kitMount(el, (kit) => tideClock(kit, { colors: c }));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -44,11 +62,10 @@ const FONTS =
 
 const CSS = `
 .tide-clock-stage, .tide-clock-stage *, .tide-clock-stage *::before, .tide-clock-stage *::after { box-sizing: border-box; }
-.tide-clock-stage { position: absolute; inset: 0; -webkit-font-smoothing: antialiased;
-  background: radial-gradient(110% 80% at 50% 28%, #1b1826 0%, #100e16 60%, #0a090e 100%); }
+.tide-clock-stage { position: absolute; inset: 0; -webkit-font-smoothing: antialiased; background: var(--tc-backdrop); }
 .tide-clock-wrap { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tide-clock-monitor { position: relative; width: calc(var(--sw) + 20px); height: calc(var(--sh) + 20px); padding: 2px; border-radius: 14px;
-  background: linear-gradient(160deg, #dcdee2 0%, #95979d 38%, #c8cace 68%, #7b7d83 100%);
+  background: var(--tc-frame);
   box-shadow: 0 26px 50px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 0, 0, 0.5); }
 .tide-clock-bezel { width: 100%; height: 100%; border-radius: 12px; background: #050506; padding: 8px; }
 .tide-clock-screen { position: relative; width: var(--sw); height: var(--sh); border-radius: 4px; overflow: hidden; background: #0b1230; isolation: isolate; }
@@ -69,11 +86,10 @@ const CSS = `
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.32), 0 1px 3px rgba(0, 0, 0, 0.22);
   color: #fff; font: 700 calc(var(--di) * 0.46) / 1 Inter, system-ui, sans-serif; font-style: normal; }
 .tide-clock-glare { inset: 0; pointer-events: none; background: linear-gradient(122deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0) 36%); }
-.tide-clock-neck { width: calc(var(--sw) * 0.15); height: var(--neck);
-  background: linear-gradient(90deg, #6f7177 0%, #c9cbd0 28%, #e6e7ea 50%, #b8babf 72%, #6a6c72 100%);
+.tide-clock-neck { width: calc(var(--sw) * 0.15); height: var(--neck); background: var(--tc-neck);
   clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%); }
 .tide-clock-base { width: calc(var(--sw) * 0.3); height: 7px; border-radius: 3px 3px 6px 6px;
-  background: linear-gradient(#e0e2e6, #8b8d93); box-shadow: 0 10px 16px -6px rgba(0, 0, 0, 0.8); }
+  background: var(--tc-base); box-shadow: 0 10px 16px -6px rgba(0, 0, 0, 0.8); }
 .tide-clock-controls { margin-top: var(--gap); width: calc(var(--sw) + 20px); height: 46px; display: flex; align-items: center; gap: 12px;
   padding: 0 8px 0 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(167, 139, 250, 0.14); }
 .tide-clock-time { flex: none; min-width: 44px; color: #fff; font: 700 13px / 1 "JetBrains Mono", ui-monospace, monospace;
@@ -344,12 +360,38 @@ const KEYS_RGB: PaletteKey[] = KEYS.map(([hour, zen, hor, glow, sea, cLit, cDark
   moonI,
 }));
 
-function palette(hour: number): Palette {
+// Midday's sky and sea: the colours the sky and sea are tinted from.
+const NOON = KEYS_RGB.find((k) => k.hour === 12)!;
+
+const luma = (c: Rgb) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+/**
+ * A colour moved by the step that takes `from` to `to`. Darker hours move less, so the night stays dark;
+ * `amount` below 1 moves it only part of the way.
+ */
+function shift(c: Rgb, from: Rgb, to: Rgb, amount = 1): Rgb {
+  const k = amount * Math.min(1, luma(c) / luma(from));
+  return [kitClamp(c[0] + (to[0] - from[0]) * k), kitClamp(c[1] + (to[1] - from[1]) * k), kitClamp(c[2] + (to[2] - from[2]) * k)];
+}
+
+/** The day's palette with its sky and sea tinted to these midday colours. The horizon moves half as far, so sunsets stay warm. */
+function tintKeys(sky: string, sea: string): PaletteKey[] {
+  const zen = kitGl(sky);
+  const water = kitGl(sea);
+  return KEYS_RGB.map((k) => ({
+    ...k,
+    zen: shift(k.zen, NOON.zen, zen),
+    hor: shift(k.hor, NOON.zen, zen, 0.5),
+    sea: shift(k.sea, NOON.sea, water),
+  }));
+}
+
+function paletteAt(keys: PaletteKey[], hour: number): Palette {
   const h = ((hour % 24) + 24) % 24;
   let i = 0;
-  while (i < KEYS_RGB.length - 2 && KEYS_RGB[i + 1].hour <= h) i++;
-  const a = KEYS_RGB[i];
-  const b = KEYS_RGB[i + 1];
+  while (i < keys.length - 2 && keys[i + 1].hour <= h) i++;
+  const a = keys[i];
+  const b = keys[i + 1];
   let t = (h - a.hour) / (b.hour - a.hour);
   t = t * t * (3 - 2 * t);
   const mixN = (x: number, y: number) => x + (y - x) * t;
@@ -389,12 +431,29 @@ const fmt = (h: number) => {
 };
 const cssRgb = (c: Rgb) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
 
-function tideClock(kit: Kit): KitApi {
+function tideClock(kit: Kit, opts: { colors: TideClockColors }): KitApi {
+  const C = opts.colors;
+  const keys = tintKeys(C.sky, C.sea);
   kit.css("tide-clock-fonts", FONTS);
   kit.css("tide-clock", CSS);
 
   const root = kit.el("div", "tide-clock-stage");
+  root.style.setProperty(
+    "--tc-backdrop",
+    `radial-gradient(110% 80% at 50% 28%, ${C.backdrop} 0%, ${kitShade(C.backdrop, -0.41)} 60%, ${kitShade(C.backdrop, -0.63)} 100%)`
+  );
   const wrap = kit.el("div", "tide-clock-wrap", root);
+  // The metal: its highlights and shadows are all the frame colour, lighter or darker.
+  const f = C.frame;
+  wrap.style.setProperty(
+    "--tc-frame",
+    `linear-gradient(160deg, ${kitShade(f, 0.36)} 0%, ${kitShade(f, -0.255)} 38%, ${f} 68%, ${kitShade(f, -0.385)} 100%)`
+  );
+  wrap.style.setProperty(
+    "--tc-neck",
+    `linear-gradient(90deg, ${kitShade(f, -0.445)} 0%, ${f} 28%, ${kitShade(f, 0.545)} 50%, ${kitShade(f, -0.08)} 72%, ${kitShade(f, -0.47)} 100%)`
+  );
+  wrap.style.setProperty("--tc-base", `linear-gradient(${kitShade(f, 0.44)}, ${kitShade(f, -0.305)})`);
   const dayLabel = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
   const dock = [
     ["#8b5cf6", "#3b82f6", "✦"],
@@ -436,7 +495,7 @@ function tideClock(kit: Kit): KitApi {
   // Track gradient: the sky colour at each hour.
   const stops: string[] = [];
   for (let i = 0; i <= 24; i++) {
-    const p = palette(i);
+    const p = paletteAt(keys, i);
     const c: Rgb = [p.hor[0] * 0.6 + p.zen[0] * 0.4, p.hor[1] * 0.6 + p.zen[1] * 0.4, p.hor[2] * 0.6 + p.zen[2] * 0.4];
     stops.push(`${cssRgb(c)} ${((i / 24) * 100).toFixed(2)}%`);
   }
@@ -526,7 +585,7 @@ function tideClock(kit: Kit): KitApi {
         barClock.textContent = label;
       }
 
-      const p = palette(cur);
+      const p = paletteAt(keys, cur);
       gl.useProgram(prog.program);
       gl.uniform2f(prog.u("uRes"), view.canvas.width, view.canvas.height);
       gl.uniform1f(prog.u("uTime"), t);

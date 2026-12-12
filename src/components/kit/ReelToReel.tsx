@@ -7,22 +7,42 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi, type KitView2D } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi, type KitView2D } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const reelToReelColors = {
+  /** The room behind the deck. */
+  backdrop: "#1f1a24",
+  /** The deck's dark brushed faceplate and its keys. */
+  body: "#34353b",
+  /** The metal reels. */
+  reels: "#8b8f97",
+  /** The brown oxide tape. */
+  tape: "#5e3d29",
+  /** The lamp-lit faces of the VU meters. */
+  meters: "#ffe2a0",
+};
+export type ReelToReelColors = typeof reelToReelColors;
 
 export interface ReelToReelProps {
+  /** Change any of its colours; the rest keep their defaults (see reelToReelColors). */
+  colors?: Partial<ReelToReelColors>;
   /** Class name for the wrapper, which fills its parent. */
   className?: string;
   /** Inline styles for the wrapper. */
   style?: CSSProperties;
 }
 
-export function ReelToReel({ className, style }: ReelToReelProps) {
+export function ReelToReel({ colors, className, style }: ReelToReelProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...reelToReelColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => reelToReel(kit));
-  }, []);
+    const c = JSON.parse(palette) as ReelToReelColors;
+    return kitMount(el, (kit) => reelToReel(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -999,7 +1019,7 @@ type ReelId = "reelS" | "reelT";
 
 const VFD_STATE: Record<TState, string> = { stop: "■ STOP", play: "▶ PLAY", ff: "▶▶ F.FWD", rew: "◀◀ REWIND" };
 
-function reelToReel(kit: Kit): KitApi {
+function reelToReel(kit: Kit, colors: ReelToReelColors): KitApi {
   const stage = kit.stage;
   kit.css("font-reel-to-reel", "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@500;600;700&display=swap');");
   let fontEpoch = 0;
@@ -1051,9 +1071,35 @@ function reelToReel(kit: Kit): KitApi {
   let discCache: HTMLCanvasElement | null = null;
   let discKey = "";
 
+  // Everything else is worked out from the colours once.
+  // The faceplate: darker for its wells and holes, a little lighter for its keys.
+  const plate = (t: number) => kitShade(colors.body, t);
+  const well = plate(-0.47);
+  const hole = plate(-0.54);
+  const keyTop = plate(0.05);
+  const keyHover = plate(0.11);
+  const keyBottom = plate(-0.38);
+  // The reels' brushed metal, light and dark round the disc.
+  const metal = [0, 0.79, -0.12, 0.53, -0.22, 0.68, -0.1, 0.58, 0].map((t) => kitShade(colors.reels, t));
+  const flange = kitShade(colors.reels, -0.58);
+  const hubLight = kitShade(colors.reels, 0.9);
+  const hubDark = kitShade(colors.reels, 0.03);
+  // The tape: darker toward the hub, and a sheen of its own colour lit up and paled.
+  const pack = [-0.67, -0.34, -0.08].map((t) => kitShade(colors.tape, t));
+  const [tr, tg, tb] = kitRgb(colors.tape);
+  const tm = Math.max(tr, tg, tb, 1);
+  const sheen = kitShade(kitHex((tr / tm) * 255, (tg / tm) * 255, (tb / tm) * 255), 0.6);
+  const sheenTop = kitAlpha(sheen, 0.16);
+  const sheenClear = kitAlpha(sheen, 0);
+  const sheenRing = kitAlpha(sheen, 0.05);
+  const sheenEdge = kitAlpha(sheen, 0.28);
+  // The meters' lamp: its colour at the middle of the face, deeper and richer toward the edges.
+  const dial = kitRgb(colors.meters);
+  const dialEdge = dial.map((v) => 222 * Math.pow(v / 255, 2.75));
+
   const back = cached(view, () => fontEpoch, (cc) => {
     fit.update(view);
-    stageBg(cc, view, ["#1f1a24", "#0b0a0e"]);
+    stageBg(cc, view, [colors.backdrop, kitShade(colors.backdrop, -0.62)]);
     fit.apply(cc, view);
     const K = fit.k;
     cc.save();
@@ -1061,13 +1107,13 @@ function reelToReel(kit: Kit): KitApi {
     cc.shadowBlur = 40 * K;
     cc.shadowOffsetY = 18 * K;
     rr(cc, 18, 10, 564, 440, 16);
-    cc.fillStyle = "#26272c";
+    cc.fillStyle = plate(-0.26);
     cc.fill();
     cc.restore();
     cc.save();
     rr(cc, 18, 10, 564, 440, 16);
     cc.clip();
-    cc.drawImage(brushed(564 * K, 440 * K, "#34353b", "#222328", 23, 0.06), 18, 10, 564, 440);
+    cc.drawImage(brushed(564 * K, 440 * K, colors.body, plate(-0.35), 23, 0.06), 18, 10, 564, 440);
     cc.restore();
     rr(cc, 18.5, 10.5, 563, 439, 16);
     cc.strokeStyle = "rgba(255,255,255,0.14)";
@@ -1079,13 +1125,13 @@ function reelToReel(kit: Kit): KitApi {
     // reel spindle bases
     [SL, TK].forEach(([x, y]) => {
       circle(cc, x, y, 36);
-      cc.fillStyle = "#18191c";
+      cc.fillStyle = hole;
       cc.fill();
     });
     // arm pivots
     arms.forEach((a) => {
       circle(cc, a.px, a.py, 8);
-      cc.fillStyle = "#18191c";
+      cc.fillStyle = hole;
       cc.fill();
     });
     // head block
@@ -1137,20 +1183,20 @@ function reelToReel(kit: Kit): KitApi {
     ];
     housings.forEach(([x, s]) => {
       rr(cc, x - 3, 341, 142, 90, 9);
-      cc.fillStyle = "#1b1c20";
+      cc.fillStyle = well;
       cc.fill();
       engraved(cc, s, x + 68, 436, "700 6.5px Inter, sans-serif", "center", 1.6, "#4b4e56");
     });
     // VFD window
     rr(cc, 346, 342, 214, 34, 6);
-    cc.fillStyle = "#1b1c20";
+    cc.fillStyle = well;
     cc.fill();
     rr(cc, 349, 345, 208, 28, 4);
     cc.fillStyle = "#050807";
     cc.fill();
     // button well
     rr(cc, 346, 384, 214, 44, 8);
-    cc.fillStyle = "#1b1c20";
+    cc.fillStyle = well;
     cc.fill();
   });
 
@@ -1169,12 +1215,11 @@ function reelToReel(kit: Kit): KitApi {
     let g: CanvasGradient;
     if (typeof cc.createConicGradient === "function") {
       g = cc.createConicGradient(-0.4, 0, 0);
-      const st = ["#8b8f97", "#e4e7ec", "#7a7e86", "#c9ccd2", "#6c7078", "#dadde2", "#7d8189", "#cfd2d8", "#8b8f97"];
-      st.forEach((col, i) => g.addColorStop(i / (st.length - 1), col));
+      metal.forEach((col, i) => g.addColorStop(i / (metal.length - 1), col));
     } else {
       g = cc.createRadialGradient(-R * 0.3, -R * 0.3, 5, 0, 0, R);
-      g.addColorStop(0, "#e4e7ec");
-      g.addColorStop(1, "#7a7e86");
+      g.addColorStop(0, metal[1]);
+      g.addColorStop(1, metal[2]);
     }
     circle(cc, 0, 0, R);
     cc.fillStyle = g;
@@ -1218,28 +1263,28 @@ function reelToReel(kit: Kit): KitApi {
     c.restore();
     // the back flange, dimly, through the windows
     circle(c, x, y, R);
-    c.fillStyle = "#3a3c42";
+    c.fillStyle = flange;
     c.fill();
     // tape pack
     circle(c, x, y, packR);
     const pg = c.createRadialGradient(x, y, RH, x, y, packR);
-    pg.addColorStop(0, "#1f140e");
-    pg.addColorStop(0.9, "#3e2a1d");
-    pg.addColorStop(1, "#56392a");
+    pg.addColorStop(0, pack[0]);
+    pg.addColorStop(0.9, pack[1]);
+    pg.addColorStop(1, pack[2]);
     c.fillStyle = pg;
     c.fill();
     c.save();
     circle(c, x, y, packR);
     c.clip();
     const sh = c.createLinearGradient(x - packR, y - packR, x + packR, y + packR);
-    sh.addColorStop(0, "rgba(255,222,190,0.16)");
-    sh.addColorStop(0.45, "rgba(255,222,190,0)");
+    sh.addColorStop(0, sheenTop);
+    sh.addColorStop(0.45, sheenClear);
     sh.addColorStop(1, "rgba(0,0,0,0.2)");
     c.fillStyle = sh;
     c.fillRect(x - packR, y - packR, 2 * packR, 2 * packR);
     for (let i = 1; i < 9; i++) {
       circle(c, x, y, RH + ((packR - RH) * i) / 9);
-      c.strokeStyle = "rgba(255,230,200,0.05)";
+      c.strokeStyle = sheenRing;
       c.lineWidth = 0.8;
       c.stroke();
     }
@@ -1287,8 +1332,8 @@ function reelToReel(kit: Kit): KitApi {
     // hub
     circle(c, 0, 0, 0.27 * R);
     const hg = c.createRadialGradient(-8, -10, 2, 0, 0, 0.27 * R);
-    hg.addColorStop(0, "#f2f3f5");
-    hg.addColorStop(1, "#8f939b");
+    hg.addColorStop(0, hubLight);
+    hg.addColorStop(1, hubDark);
     c.fillStyle = hg;
     c.fill();
     c.strokeStyle = "rgba(0,0,0,0.35)";
@@ -1334,11 +1379,11 @@ function reelToReel(kit: Kit): KitApi {
     c.lineTo(ra.rx - 2, ra.ry + 6);
     c.lineTo(ra.rx + 6, ra.ry + 2);
     c.lineTo(e[0], e[1]);
-    c.strokeStyle = "#5e3d29";
+    c.strokeStyle = colors.tape;
     c.lineWidth = 3.6;
     c.lineJoin = "round";
     c.stroke();
-    c.strokeStyle = "rgba(255,220,190,0.28)";
+    c.strokeStyle = sheenEdge;
     c.lineWidth = 0.9;
     c.stroke();
     // arms and rollers
@@ -1405,8 +1450,8 @@ function reelToReel(kit: Kit): KitApi {
     c.clip();
     const lamp = T.state === "play" ? 1 : 0.82;
     const g = c.createRadialGradient(cx, y + h * 0.55, 10, cx, y + h * 0.55, w * 0.75);
-    g.addColorStop(0, `rgba(255,${Math.round(226 * lamp)},${Math.round(160 * lamp)},1)`);
-    g.addColorStop(1, `rgba(${Math.round(222 * lamp)},${Math.round(150 * lamp)},${Math.round(70 * lamp)},1)`);
+    g.addColorStop(0, `rgba(${dial[0]},${Math.round(dial[1] * lamp)},${Math.round(dial[2] * lamp)},1)`);
+    g.addColorStop(1, `rgba(${Math.round(dialEdge[0] * lamp)},${Math.round(dialEdge[1] * lamp)},${Math.round(dialEdge[2] * lamp)},1)`);
     c.fillStyle = g;
     c.fillRect(x, y, w, h);
     // scale
@@ -1453,7 +1498,7 @@ function reelToReel(kit: Kit): KitApi {
     c.lineWidth = 1.4;
     c.stroke();
     // pivot cover
-    c.fillStyle = "#1b1c20";
+    c.fillStyle = well;
     c.fillRect(x, y + h - 12, w, 12);
     // glass
     const gg = c.createLinearGradient(x, y, x + w * 0.6, y + h);
@@ -1500,8 +1545,8 @@ function reelToReel(kit: Kit): KitApi {
       c.shadowOffsetY = (3 - b.d * 2) * fit.k;
       rr(c, x, y, b.w, h, 6);
       const g = c.createLinearGradient(0, y, 0, y + h);
-      g.addColorStop(0, hoverId === b.id ? "#4a4c53" : "#3c3e44");
-      g.addColorStop(1, "#202125");
+      g.addColorStop(0, hoverId === b.id ? keyHover : keyTop);
+      g.addColorStop(1, keyBottom);
       c.fillStyle = g;
       c.fill();
       c.restore();

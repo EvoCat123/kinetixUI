@@ -7,20 +7,40 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitLerp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitLerp, kitMix, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const watchMovementColors = {
+  /** The surface the watch lies on. */
+  backdrop: "#ece8e1",
+  /** The strap. */
+  strap: "#363940",
+  /** The steel of the case, lugs and crown. */
+  case: "#c9ccd2",
+  /** The watch face. */
+  dial: "#fdfcf9",
+  /** The blueprint under the lens; its lines are a light tint of it. */
+  blueprint: "#0f4f93",
+};
+export type WatchMovementColors = typeof watchMovementColors;
 
 export interface WatchMovementProps {
+  /** Change any of its colours; the rest keep their defaults (see watchMovementColors). */
+  colors?: Partial<WatchMovementColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function WatchMovement({ className, style }: WatchMovementProps) {
+export function WatchMovement({ colors, className, style }: WatchMovementProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...watchMovementColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => watchMovement(kit));
-  }, []);
+    const c = JSON.parse(palette) as WatchMovementColors;
+    return kitMount(el, (kit) => watchMovement(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -46,9 +66,24 @@ const FONT_CSS =
   "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700&family=JetBrains+Mono:wght@500&family=Share+Tech+Mono&family=Space+Grotesk:wght@600&display=swap');";
 const FONT_SPECS = ['500 10px "Share Tech Mono"', '700 14px "Inter"', '500 10px "Inter"', '600 14px "Space Grotesk"', '500 10px "JetBrains Mono"'];
 
-const LINE = "rgba(205,238,255,0.95)";
-const SUB = "rgba(160,212,255,0.6)";
-const DIM = "rgba(150,205,255,0.3)";
+/** Two colours multiplied, like a surface of colour `a` under light of colour `b`. Never lighter than either. */
+function mul(a: string, b: string) {
+  const x = kitRgb(a);
+  const y = kitRgb(b);
+  return kitHex((x[0] * y[0]) / 255, (x[1] * y[1]) / 255, (x[2] * y[2]) / 255);
+}
+
+/** Each channel times k: brighter without washing toward white. */
+function boost(hex: string, k: number) {
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(r * k, g * k, b * k);
+}
+
+/** Rough brightness, 0..1. */
+function luma(hex: string) {
+  const [r, g, b] = kitRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
 
 interface Off {
   c: HTMLCanvasElement;
@@ -226,15 +261,6 @@ function handShape(c: CanvasRenderingContext2D, len: number, back: number, w: nu
   c.closePath();
 }
 
-function glowStroke(c: CanvasRenderingContext2D, lw: number, color: string) {
-  c.lineWidth = lw * 3;
-  c.strokeStyle = "rgba(140,210,255,0.1)";
-  c.stroke();
-  c.lineWidth = lw;
-  c.strokeStyle = color;
-  c.stroke();
-}
-
 function toothed(c: CanvasRenderingContext2D, n: number, r: number, m: number, club: boolean) {
   const ra = r + m * 0.95;
   const rd = r - m * 1.15;
@@ -283,8 +309,32 @@ function easeTick(f: number) {
   return 1 + (c1 + 1) * x * x * x + c1 * x * x;
 }
 
-function watchMovement(kit: Kit): KitApi {
+function watchMovement(kit: Kit, pal: WatchMovementColors): KitApi {
   const stage = kit.stage;
+  // The blueprint's lines are its own hue lifted toward white (or sunk toward black, if the sheet is pale).
+  const paleSheet = luma(pal.blueprint) > 0.55;
+  const lifted = boost(pal.blueprint, 1.9);
+  const sheetTone = (t: number) => (paleSheet ? kitShade(pal.blueprint, -t) : kitShade(lifted, t));
+  const sheetInk = (t: number, a: number) => kitAlpha(sheetTone(t), a);
+  const LINE = sheetInk(0.79, 0.95);
+  const SUB = sheetInk(0.57, 0.6);
+  const DIM = sheetInk(0.53, 0.3);
+  const GLOW = sheetInk(0.5, 0.1);
+  const SECOND = paleSheet ? "rgba(229,83,45,0.95)" : "rgba(255,190,150,0.95)";
+  const lensDark = kitShade(pal.blueprint, -0.8);
+  const lensEdge = sheetInk(0.63, 0.3);
+  // The dial's printing and hands: dark on a light dial, light on a dark one.
+  const dialInk = luma(pal.dial) > 0.5 ? "#1b1d22" : "#f4f2ec";
+
+  function glowStroke(c: CanvasRenderingContext2D, lw: number, color: string) {
+    c.lineWidth = lw * 3;
+    c.strokeStyle = GLOW;
+    c.stroke();
+    c.lineWidth = lw;
+    c.strokeStyle = color;
+    c.stroke();
+  }
+
   const view = kit.canvas2d();
   const ctx = view.ctx;
   const p = kit.pointer(stage);
@@ -337,19 +387,23 @@ function watchMovement(kit: Kit): KitApi {
   /* ---- the watch ---- */
   function bakeWatch(c: CanvasRenderingContext2D) {
     const { W, H, cx, cy, R, Rd, dpr } = L;
+    // Shadows on the backdrop are the backdrop itself under a warm dark filter, so they always darken it.
+    const vignette = mul(pal.backdrop, "#413122");
+    const cast = mul(pal.backdrop, "#362717");
+    const drop = mul(pal.backdrop, "#2b2117");
     let g: CanvasGradient = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, "#ece8e1");
-    g.addColorStop(1, "#d5cfc4");
+    g.addColorStop(0, pal.backdrop);
+    g.addColorStop(1, mul(pal.backdrop, "#e6e4de"));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
     g = c.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.8);
-    g.addColorStop(0, "rgba(60,45,30,0)");
-    g.addColorStop(1, "rgba(60,45,30,0.2)");
+    g.addColorStop(0, kitAlpha(vignette, 0));
+    g.addColorStop(1, kitAlpha(vignette, 0.2));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
     g = c.createRadialGradient(cx + R * 0.08, cy + R * 0.14, R * 0.6, cx + R * 0.08, cy + R * 0.14, R * 1.5);
-    g.addColorStop(0, "rgba(50,35,20,0.32)");
-    g.addColorStop(1, "rgba(50,35,20,0)");
+    g.addColorStop(0, kitAlpha(cast, 0.32));
+    g.addColorStop(1, kitAlpha(cast, 0));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
 
@@ -367,14 +421,14 @@ function watchMovement(kit: Kit): KitApi {
     };
     for (const d of [-1, 1]) {
       c.save();
-      c.shadowColor = "rgba(40,30,20,0.3)";
+      c.shadowColor = kitAlpha(drop, 0.3);
       c.shadowBlur = 16 * dpr;
       c.shadowOffsetY = 6 * dpr;
       strap(d);
       g = c.createLinearGradient(cx - sw / 2, 0, cx + sw / 2, 0);
-      g.addColorStop(0, "#202227");
-      g.addColorStop(0.5, "#363940");
-      g.addColorStop(1, "#1d1f24");
+      g.addColorStop(0, kitShade(pal.strap, -0.4));
+      g.addColorStop(0.5, pal.strap);
+      g.addColorStop(1, kitShade(pal.strap, -0.46));
       c.fillStyle = g;
       c.fill();
       c.restore();
@@ -404,7 +458,7 @@ function watchMovement(kit: Kit): KitApi {
     const ky = cy + R * 1.42;
     if (ky < H - 6) {
       rr(c, cx - sw * 0.5, ky, sw, R * 0.14, 3);
-      c.fillStyle = "#18191d";
+      c.fillStyle = kitShade(pal.strap, -0.55);
       c.fill();
       c.strokeStyle = "rgba(255,255,255,0.08)";
       c.stroke();
@@ -412,33 +466,37 @@ function watchMovement(kit: Kit): KitApi {
     for (let i = 0; i < 3; i++) {
       const hy = cy - R * (1.35 + i * 0.22);
       if (hy < 6) break;
-      c.fillStyle = "#121316";
+      c.fillStyle = kitShade(pal.strap, -0.66);
       c.beginPath();
       c.ellipse(cx, hy, R * 0.035, R * 0.045, 0, 0, TAU);
       c.fill();
     }
 
+    // The metal: lighter for polished faces, and multiplied by itself for the darker ones, so a gold case
+    // stays gold all the way round.
+    const hi = (t: number) => kitShade(pal.case, t);
+    const lo = (t: number) => kitShade(mul(pal.case, pal.case), t);
     // lugs
     for (const sy of [-1, 1])
       for (const sx of [-1, 1]) {
         const lx = cx + sx * sw * 0.42;
         g = c.createLinearGradient(lx - R * 0.08, 0, lx + R * 0.08, 0);
-        g.addColorStop(0, "#8d939d");
-        g.addColorStop(0.5, "#f2f3f6");
-        g.addColorStop(1, "#7d838e");
+        g.addColorStop(0, lo(-0.1));
+        g.addColorStop(0.5, hi(0.78));
+        g.addColorStop(1, lo(-0.21));
         c.fillStyle = g;
         rr(c, lx - R * 0.075, sy < 0 ? cy - R * 1.04 : cy + R * 0.62, R * 0.15, R * 0.42, R * 0.05);
         c.fill();
       }
     // crown
     g = c.createLinearGradient(0, cy - R * 0.1, 0, cy + R * 0.1);
-    g.addColorStop(0, "#f2f3f6");
-    g.addColorStop(0.5, "#9097a2");
-    g.addColorStop(1, "#d9dce1");
+    g.addColorStop(0, hi(0.78));
+    g.addColorStop(0.5, lo(-0.08));
+    g.addColorStop(1, hi(0.3));
     c.fillStyle = g;
     rr(c, cx + R * 0.94, cy - R * 0.09, R * 0.14, R * 0.18, R * 0.035);
     c.fill();
-    c.strokeStyle = "rgba(60,64,72,0.45)";
+    c.strokeStyle = kitAlpha(lo(-0.62), 0.45);
     c.lineWidth = 1;
     c.beginPath();
     for (let i = 1; i < 6; i++) {
@@ -450,32 +508,32 @@ function watchMovement(kit: Kit): KitApi {
 
     // case
     c.save();
-    c.shadowColor = "rgba(40,30,20,0.4)";
+    c.shadowColor = kitAlpha(drop, 0.4);
     c.shadowBlur = 26 * dpr;
     c.shadowOffsetY = 12 * dpr;
     c.beginPath();
     c.arc(cx, cy, R, 0, TAU);
-    c.fillStyle = "#c9ccd2";
+    c.fillStyle = pal.case;
     c.fill();
     c.restore();
     if (typeof c.createConicGradient === "function") {
       const cg = c.createConicGradient(-0.4, cx, cy);
       const stops: [number, string][] = [
-        [0, "#f5f6f8"],
-        [0.12, "#9ea4ae"],
-        [0.25, "#eef0f3"],
-        [0.4, "#7f8590"],
-        [0.55, "#f2f3f6"],
-        [0.7, "#a1a7b1"],
-        [0.85, "#e9ebef"],
-        [1, "#f5f6f8"],
+        [0, hi(0.82)],
+        [0.12, lo(0)],
+        [0.25, hi(0.72)],
+        [0.4, lo(-0.2)],
+        [0.55, hi(0.78)],
+        [0.7, lo(0.02)],
+        [0.85, hi(0.62)],
+        [1, hi(0.82)],
       ];
       stops.forEach(([o, col]) => cg.addColorStop(o, col));
       g = cg;
     } else {
       g = c.createRadialGradient(cx - R * 0.3, cy - R * 0.3, 0, cx, cy, R);
-      g.addColorStop(0, "#f5f6f8");
-      g.addColorStop(1, "#8d939d");
+      g.addColorStop(0, hi(0.82));
+      g.addColorStop(1, lo(-0.1));
     }
     c.fillStyle = g;
     c.beginPath();
@@ -483,21 +541,21 @@ function watchMovement(kit: Kit): KitApi {
     c.fill();
     g = c.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
     g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.5, "#b9bec7");
-    g.addColorStop(1, "#80868f");
+    g.addColorStop(0.5, kitMix(pal.case, lo(0), 0.35));
+    g.addColorStop(1, lo(-0.19));
     c.fillStyle = g;
     c.beginPath();
     c.arc(cx, cy, R * 0.94, 0, TAU);
     c.fill();
-    c.fillStyle = "#4f535a";
+    c.fillStyle = lo(-0.5);
     c.beginPath();
     c.arc(cx, cy, R * 0.885, 0, TAU);
     c.fill();
 
     // dial
     g = c.createRadialGradient(cx - Rd * 0.2, cy - Rd * 0.25, 0, cx, cy, Rd);
-    g.addColorStop(0, "#fdfcf9");
-    g.addColorStop(1, "#ebe8e1");
+    g.addColorStop(0, pal.dial);
+    g.addColorStop(1, mul(pal.dial, "#edebe6"));
     c.fillStyle = g;
     c.beginPath();
     c.arc(cx, cy, Rd, 0, TAU);
@@ -515,7 +573,7 @@ function watchMovement(kit: Kit): KitApi {
       if (i % 5 === 0) continue;
       c.save();
       c.rotate((i / 60) * TAU);
-      c.fillStyle = "rgba(30,32,38,0.55)";
+      c.fillStyle = kitAlpha(dialInk, 0.55);
       c.fillRect(-0.45, -Rd * 0.975, 0.9, Rd * 0.045);
       c.restore();
     }
@@ -527,7 +585,7 @@ function watchMovement(kit: Kit): KitApi {
       c.shadowColor = "rgba(0,0,0,0.18)";
       c.shadowBlur = 2 * dpr;
       c.shadowOffsetY = 1 * dpr;
-      c.fillStyle = "#1b1d22";
+      c.fillStyle = dialInk;
       if (i === 0) {
         c.fillRect(-w * 1.6, -Rd * 0.9, w, Rd * 0.2);
         c.fillRect(w * 0.6, -Rd * 0.9, w, Rd * 0.2);
@@ -549,14 +607,15 @@ function watchMovement(kit: Kit): KitApi {
     c.fillText(String(new Date().getDate()), cx + Rd * 0.685, cy + Rd * 0.005);
     c.font = `700 ${Rd * 0.085}px Inter, sans-serif`;
     spacing(c, Rd * 0.025);
+    c.fillStyle = dialInk;
     c.fillText("KINETIX", cx + Rd * 0.0125, cy - Rd * 0.42);
     c.font = `500 ${Rd * 0.042}px Inter, sans-serif`;
     spacing(c, Rd * 0.02);
-    c.fillStyle = "#8b8f98";
+    c.fillStyle = kitMix(dialInk, pal.dial, 0.5);
     c.fillText("AUTOMATIC", cx + Rd * 0.01, cy - Rd * 0.31);
     c.font = `500 ${Rd * 0.042}px "JetBrains Mono", monospace`;
     spacing(c, Rd * 0.01);
-    c.fillStyle = "#a0a4ac";
+    c.fillStyle = kitMix(dialInk, pal.dial, 0.6);
     c.fillText("CAL. KX-01", cx, cy + Rd * 0.46);
     spacing(c, 0);
   }
@@ -595,7 +654,7 @@ function watchMovement(kit: Kit): KitApi {
       c.rotate(a);
       handShape(c, len, back, w);
       if (blueprint) {
-        c.strokeStyle = "rgba(255,255,255,0.9)";
+        c.strokeStyle = sheetInk(1, 0.9);
         c.lineWidth = 1;
         c.stroke();
         c.setLineDash([2, 3]);
@@ -610,7 +669,7 @@ function watchMovement(kit: Kit): KitApi {
         c.shadowBlur = 4 * L.dpr;
         c.shadowOffsetX = 2 * L.dpr;
         c.shadowOffsetY = 3 * L.dpr;
-        c.fillStyle = "#1b1d22";
+        c.fillStyle = dialInk;
         c.fill();
         c.shadowColor = "transparent";
         c.fillStyle = "#f6f2e6";
@@ -622,7 +681,7 @@ function watchMovement(kit: Kit): KitApi {
     c.save();
     c.rotate(secA);
     if (blueprint) {
-      c.strokeStyle = "rgba(255,190,150,0.95)";
+      c.strokeStyle = SECOND;
       c.lineWidth = 1;
       c.beginPath();
       c.moveTo(0, Rd * 0.2);
@@ -654,7 +713,7 @@ function watchMovement(kit: Kit): KitApi {
       c.beginPath();
       c.arc(0, 0, Rd * 0.032, 0, TAU);
       c.fill();
-      c.fillStyle = "#c9ccd2";
+      c.fillStyle = pal.case;
       c.beginPath();
       c.arc(0, 0, Rd * 0.012, 0, TAU);
       c.fill();
@@ -704,7 +763,7 @@ function watchMovement(kit: Kit): KitApi {
       if (g.np) {
         c.setLineDash([3, 2]);
         toothed(c, g.np, g.rp * Rd, m, false);
-        glowStroke(c, 0.9, "rgba(205,238,255,0.75)");
+        glowStroke(c, 0.9, sheetInk(0.79, 0.75));
         c.setLineDash([]);
       }
       c.beginPath();
@@ -726,7 +785,7 @@ function watchMovement(kit: Kit): KitApi {
         if (i) c.lineTo(x, y);
         else c.moveTo(x, y);
       }
-      glowStroke(c, 0.6, "rgba(160,212,255,0.5)");
+      glowStroke(c, 0.6, sheetInk(0.57, 0.5));
       c.setLineDash([2, 2]);
       toothed(c, 24, rw * 0.6, rw * 0.035, true);
       glowStroke(c, 0.7, DIM);
@@ -781,13 +840,14 @@ function watchMovement(kit: Kit): KitApi {
     const X = (u: number) => cx + u * Rd;
     const Y = (v: number) => cy + v * Rd;
     const g = c.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.75);
-    g.addColorStop(0, "#0f4f93");
-    g.addColorStop(1, "#082b55");
+    g.addColorStop(0, pal.blueprint);
+    g.addColorStop(1, kitShade(pal.blueprint, -0.44));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
     const rnd = kitRand(21);
+    const speck = sheetTone(0.75);
     for (let i = 0; i < (W * H) / 70; i++) {
-      c.fillStyle = `rgba(200,230,255,${0.015 + rnd() * 0.03})`;
+      c.fillStyle = kitAlpha(speck, 0.015 + rnd() * 0.03);
       c.fillRect(rnd() * W, rnd() * H, 1, 1);
     }
     c.lineWidth = 1;
@@ -801,7 +861,7 @@ function watchMovement(kit: Kit): KitApi {
       c.moveTo(0, Math.round(y) + 0.5);
       c.lineTo(W, Math.round(y) + 0.5);
     }
-    c.strokeStyle = "rgba(160,210,255,0.06)";
+    c.strokeStyle = sheetInk(0.57, 0.06);
     c.stroke();
     c.beginPath();
     for (let x = cx % (minor * 5); x < W; x += minor * 5) {
@@ -812,7 +872,7 @@ function watchMovement(kit: Kit): KitApi {
       c.moveTo(0, Math.round(y) + 0.5);
       c.lineTo(W, Math.round(y) + 0.5);
     }
-    c.strokeStyle = "rgba(160,210,255,0.13)";
+    c.strokeStyle = sheetInk(0.57, 0.13);
     c.stroke();
 
     c.lineJoin = "round";
@@ -1127,7 +1187,7 @@ function watchMovement(kit: Kit): KitApi {
       if (i) ctx.lineTo(x, y);
       else ctx.moveTo(x, y);
     }
-    ctx.strokeStyle = "rgba(205,238,255,0.6)";
+    ctx.strokeStyle = sheetInk(0.79, 0.6);
     ctx.lineWidth = 0.8;
     ctx.stroke();
 
@@ -1164,7 +1224,7 @@ function watchMovement(kit: Kit): KitApi {
     ctx.moveTo(0, 0);
     ctx.lineTo(a2[0], a2[1]);
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "rgba(140,210,255,0.12)";
+    ctx.strokeStyle = sheetInk(0.5, 0.12);
     ctx.stroke();
     ctx.lineWidth = 1;
     ctx.strokeStyle = LINE;
@@ -1186,14 +1246,14 @@ function watchMovement(kit: Kit): KitApi {
 
   function loupeRim(x: number, y: number, r: number) {
     const v = ctx.createRadialGradient(x, y, r * 0.6, x, y, r);
-    v.addColorStop(0, "rgba(0,10,30,0)");
-    v.addColorStop(1, "rgba(0,10,30,0.45)");
+    v.addColorStop(0, kitAlpha(lensDark, 0));
+    v.addColorStop(1, kitAlpha(lensDark, 0.45));
     ctx.fillStyle = v;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.fill();
     ctx.lineWidth = r * 0.045;
-    ctx.strokeStyle = "rgba(170,225,255,0.3)";
+    ctx.strokeStyle = lensEdge;
     ctx.beginPath();
     ctx.arc(x, y, r * 0.978, 0, TAU);
     ctx.stroke();

@@ -7,26 +7,44 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitLerp, kitMount, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitLerp, kitMix, kitMount, kitRgb, kitShade, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const gooeyMessengerColors = {
+  /** The dark background behind the chat. */
+  backdrop: "#161024",
+  /** The incoming bubbles and the typing dots. */
+  received: "#f1edf9",
+  /** Your bubbles and the send button, where their gradient starts. */
+  sent: "#8b5cf6",
+  /** Where that gradient ends, and the glow in the bottom corner. */
+  accent: "#d946ef",
+};
+export type GooeyMessengerColors = typeof gooeyMessengerColors;
 
 export interface GooeyMessengerProps {
   /** The name of the person in the chat, shown in the header next to an avatar with its first letter. Default "Mika". */
   contact?: string;
   /** Called with the text each time the visitor sends a message (not for the messages the demo types by itself). */
   onSend?: (text: string) => void;
+  /** Change any of its colours; the rest keep their defaults (see gooeyMessengerColors). */
+  colors?: Partial<GooeyMessengerColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function GooeyMessenger({ contact = "Mika", onSend, className, style }: GooeyMessengerProps) {
+export function GooeyMessenger({ contact = "Mika", colors, onSend, className, style }: GooeyMessengerProps) {
   const ref = useRef<HTMLDivElement>(null);
   const sendRef = useRef(onSend);
   sendRef.current = onSend;
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...gooeyMessengerColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => gooeyMessenger(kit, { contact, onSend: (text) => sendRef.current?.(text) }));
-  }, [contact]);
+    const c = JSON.parse(palette) as GooeyMessengerColors;
+    return kitMount(el, (kit) => gooeyMessenger(kit, { contact, colors: c, onSend: (text) => sendRef.current?.(text) }));
+  }, [contact, palette]);
   return (
     <div
       ref={ref}
@@ -47,6 +65,7 @@ export function GooeyMessenger({ contact = "Mika", onSend, className, style }: G
 
 interface GooOptions {
   contact: string;
+  colors: GooeyMessengerColors;
   onSend: (text: string) => void;
 }
 
@@ -54,22 +73,22 @@ type GooSide = "in" | "out";
 
 const GOO_CSS = `
 .kx-goo-root{position:absolute;inset:0;overflow:hidden;font-family:Inter,system-ui,sans-serif;color:#f4f4f5;
-  background:radial-gradient(110% 70% at 0% 0%,rgba(124,58,237,.40),transparent 62%),
-    radial-gradient(90% 70% at 100% 100%,rgba(219,39,119,.30),transparent 60%),
-    linear-gradient(180deg,#161024,#0c0912)}
+  background:radial-gradient(110% 70% at 0% 0%,var(--goo-glow1),transparent 62%),
+    radial-gradient(90% 70% at 100% 100%,var(--goo-glow2),transparent 60%),
+    linear-gradient(180deg,var(--goo-bg),var(--goo-bg2))}
 .kx-goo-defs{position:absolute;width:0;height:0;overflow:hidden}
 .kx-goo-col{position:absolute;top:0;bottom:0;left:50%;width:min(100%,430px);transform:translateX(-50%);display:flex;flex-direction:column}
 .kx-goo-head{position:relative;z-index:2;display:flex;align-items:center;gap:11px;padding:14px 16px 12px;
-  border-bottom:1px solid rgba(255,255,255,.07);background:rgba(16,11,24,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  border-bottom:1px solid rgba(255,255,255,.07);background:var(--goo-head);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
 .kx-goo-avatar{position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
   font-weight:700;font-size:14px;color:#fff;background:conic-gradient(from 210deg,#f472b6,#a78bfa,#60a5fa,#f472b6);
   box-shadow:0 0 0 2px rgba(255,255,255,.08),0 4px 14px rgba(167,139,250,.35)}
 .kx-goo-avatar::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;
-  background:#34d399;box-shadow:0 0 0 2.5px #181125}
+  background:#34d399;box-shadow:0 0 0 2.5px var(--goo-bg)}
 .kx-goo-who{display:flex;flex-direction:column;gap:2px;line-height:1.15;min-width:0}
 .kx-goo-who b{font-size:14px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kx-goo-status{font-size:11.5px;color:#a1a1aa;transition:color .25s}
-.kx-goo-status.is-typing{color:#c4b5fd}
+.kx-goo-status.is-typing{color:var(--goo-typing)}
 .kx-goo-thread{position:relative;flex:1;overflow:hidden;
   -webkit-mask-image:linear-gradient(180deg,transparent 0,#000 30px);mask-image:linear-gradient(180deg,transparent 0,#000 30px)}
 .kx-goo-list{position:absolute;left:0;right:0;bottom:0;padding:0 14px 8px}
@@ -77,13 +96,13 @@ const GOO_CSS = `
 .kx-goo-row.is-out{justify-content:flex-end}
 .kx-goo-b{box-sizing:border-box;font-size:14.5px;line-height:1.38;padding:8px 13px 9px;border-radius:19px;
   overflow-wrap:break-word;letter-spacing:-.003em}
-.kx-goo-b.is-in{background:#f1edf9;color:#1b1527;border-bottom-left-radius:7px}
-.kx-goo-b.is-out{background:linear-gradient(135deg,#8b5cf6,#d946ef);color:#fff;border-bottom-right-radius:7px;
-  box-shadow:0 6px 18px -8px rgba(217,70,239,.55)}
+.kx-goo-b.is-in{background:var(--goo-in);color:var(--goo-in-ink);border-bottom-left-radius:7px}
+.kx-goo-b.is-out{background:linear-gradient(135deg,var(--goo-sent),var(--goo-accent));color:var(--goo-out-ink);
+  border-bottom-right-radius:7px;box-shadow:0 6px 18px -8px var(--goo-out-shadow)}
 .kx-goo-measure{position:absolute;left:0;top:0;width:max-content;visibility:hidden;pointer-events:none}
 .kx-goo-blob{position:relative;flex:none}
-.kx-goo-dot{position:absolute;bottom:11.5px;width:11px;height:11px;border-radius:50%;background:#f1edf9}
-.kx-goo-bg{position:absolute;bottom:0;background:#f1edf9;border-radius:17px;overflow:hidden;transform-origin:50% 50%}
+.kx-goo-dot{position:absolute;bottom:11.5px;width:11px;height:11px;border-radius:50%;background:var(--goo-in)}
+.kx-goo-bg{position:absolute;bottom:0;background:var(--goo-in);border-radius:17px;overflow:hidden;transform-origin:50% 50%}
 .kx-goo-txt{position:absolute;left:0;bottom:0;background:none!important;box-shadow:none!important;opacity:0}
 .kx-goo-bar{display:flex;gap:8px;align-items:center;padding:10px 12px 14px;margin:0}
 .kx-goo-input{flex:1;min-width:0;height:40px;border-radius:20px;border:1px solid rgba(255,255,255,.1);
@@ -91,14 +110,14 @@ const GOO_CSS = `
   user-select:text;-webkit-user-select:text;touch-action:manipulation;transition:border-color .2s,background-color .2s}
 @media (pointer:coarse){.kx-goo-input{font-size:16px}}
 .kx-goo-input::placeholder{color:#8b8597}
-.kx-goo-input:focus{border-color:rgba(167,139,250,.6);background:rgba(255,255,255,.085)}
+.kx-goo-input:focus{border-color:var(--goo-focus);background:rgba(255,255,255,.085)}
 .kx-goo-send{flex:none;width:40px;height:40px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;cursor:pointer;
-  color:#fff;background:linear-gradient(135deg,#8b5cf6,#d946ef);box-shadow:0 6px 18px rgba(168,85,247,.35);
+  color:var(--goo-out-ink);background:linear-gradient(135deg,var(--goo-sent),var(--goo-accent));box-shadow:0 6px 18px var(--goo-send-shadow);
   transition:transform .12s ease,filter .2s;touch-action:manipulation}
 .kx-goo-send:hover{filter:brightness(1.1)}
 .kx-goo-send:active{transform:scale(.9)}
 .kx-goo-fly{position:absolute;inset:0;pointer-events:none;z-index:5}
-.kx-goo-flyb,.kx-goo-drop{position:absolute;left:0;top:0;background:linear-gradient(135deg,#8b5cf6,#d946ef);overflow:hidden}
+.kx-goo-flyb,.kx-goo-drop{position:absolute;left:0;top:0;background:linear-gradient(135deg,var(--goo-sent),var(--goo-accent));overflow:hidden}
 .kx-goo-drop{border-radius:50%}
 .kx-goo-flyb>div{position:absolute;right:0;bottom:0;background:none!important;box-shadow:none!important}
 `;
@@ -149,6 +168,30 @@ function gooeyMessenger(kit: Kit, opts: GooOptions): KitApi {
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
   const root = kit.el("div", "kx-goo-root");
+  // The colours go on this messenger's own element: the stylesheet is shared by every messenger on the page.
+  const pal = opts.colors;
+  // Dark text on a light bubble, white on a dark one.
+  const ink = (hex: string) => {
+    const [r, g, b] = kitRgb(hex);
+    return 0.299 * r + 0.587 * g + 0.114 * b > 158 ? "#1b1527" : "#ffffff";
+  };
+  const vars: Record<string, string> = {
+    "--goo-bg": pal.backdrop,
+    "--goo-bg2": kitShade(pal.backdrop, -0.45),
+    "--goo-head": kitAlpha(kitShade(pal.backdrop, -0.3), 0.45),
+    "--goo-glow1": kitAlpha(pal.sent, 0.37),
+    "--goo-glow2": kitAlpha(pal.accent, 0.24),
+    "--goo-in": pal.received,
+    "--goo-in-ink": ink(pal.received),
+    "--goo-sent": pal.sent,
+    "--goo-accent": pal.accent,
+    "--goo-out-ink": ink(kitMix(pal.sent, pal.accent, 0.5)),
+    "--goo-out-shadow": kitAlpha(pal.accent, 0.55),
+    "--goo-send-shadow": kitAlpha(kitMix(pal.sent, pal.accent, 0.35), 0.35),
+    "--goo-typing": kitShade(pal.sent, 0.5),
+    "--goo-focus": kitAlpha(kitShade(pal.sent, 0.25), 0.6),
+  };
+  for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
   root.innerHTML = `
     <svg class="kx-goo-defs" aria-hidden="true" focusable="false">
       <defs>

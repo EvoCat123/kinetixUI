@@ -108,6 +108,38 @@ function kitRand(seed = 1): () => number {
   };
 }
 
+/** A colour's red, green and blue, 0..255. Takes "#rgb" or "#rrggbb"; anything else is black. */
+function kitRgb(hex: string): [number, number, number] {
+  let s = hex.trim().replace(/^#/, "");
+  if (/^[0-9a-f]{3}$/i.test(s)) s = s.replace(/./g, "$&$&");
+  const n = /^[0-9a-f]{6}$/i.test(s) ? parseInt(s, 16) : 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+/** "#rrggbb" from red, green and blue, 0..255. */
+function kitHex(r: number, g: number, b: number): string {
+  return "#" + [r, g, b].map((c) => Math.round(kitClamp(c, 0, 255)).toString(16).padStart(2, "0")).join("");
+}
+/** Between two colours: t = 0 gives `a`, 1 gives `b`. */
+function kitMix(a: string, b: string, t: number): string {
+  const x = kitRgb(a);
+  const y = kitRgb(b);
+  return kitHex(kitLerp(x[0], y[0], t), kitLerp(x[1], y[1], t), kitLerp(x[2], y[2], t));
+}
+/** Lighter toward white (amount 0..1) or darker toward black (amount -1..0). */
+function kitShade(hex: string, amount: number): string {
+  return amount >= 0 ? kitMix(hex, "#ffffff", amount) : kitMix(hex, "#000000", -amount);
+}
+/** "rgba(…)" of a colour at some opacity, for canvas fills and CSS. */
+function kitAlpha(hex: string, alpha: number): string {
+  const [r, g, b] = kitRgb(hex);
+  return `rgba(${r},${g},${b},${kitClamp(alpha)})`;
+}
+/** A colour as 0..1 floats, for a WebGL uniform (gl.uniform3f(loc, ...kitGl(hex))). */
+function kitGl(hex: string): [number, number, number] {
+  const [r, g, b] = kitRgb(hex);
+  return [r / 255, g / 255, b / 255];
+}
+
 function kitMount(stage: HTMLElement, setup: (kit: Kit) => KitApi | void): () => void {
   const cleanups: (() => void)[] = [];
   const resizers: (() => void)[] = [];
@@ -358,5 +390,5 @@ function kitMount(stage: HTMLElement, setup: (kit: Kit) => KitApi | void): () =>
 }
 // kinetix:kit:end
 
-export { kitClamp, kitLerp, kitMount, kitRand, kitSmooth };
+export { kitAlpha, kitClamp, kitGl, kitHex, kitLerp, kitMix, kitMount, kitRand, kitRgb, kitShade, kitSmooth };
 export type { Kit, KitApi, KitPointer, KitQuad, KitView2D, KitViewGL };

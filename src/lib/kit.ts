@@ -33,6 +33,8 @@ export type KitSectionId =
 export interface KitSection {
   id: KitSectionId;
   title: string;
+  /** The kind in plain words, under each card's name and above a component's title ("Scratch card"). */
+  kind: string;
   blurb: string;
   demos: [KitDemo, KitDemo];
 }
@@ -41,6 +43,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "scratch-card",
     title: "ScratchCard",
+    kind: "Scratch card",
     blurb: "Drag to scratch off a coating and reveal what's underneath.",
     demos: [
       {
@@ -67,6 +70,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "x-ray-lens",
     title: "XRayLens",
+    kind: "X-ray lens",
     blurb: "A lens that follows the pointer and shows the hidden layer underneath.",
     demos: [
       {
@@ -92,6 +96,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "polaroid-develop",
     title: "PolaroidDevelop",
+    kind: "Instant photo",
     blurb: "A photo that develops in front of you.",
     demos: [
       {
@@ -119,6 +124,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "bubble-chat",
     title: "BubbleChat",
+    kind: "Chat",
     blurb: "Chat bubbles with character.",
     demos: [
       {
@@ -144,6 +150,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "shutter-card",
     title: "ShutterCard",
+    kind: "Shutter",
     blurb: "A card hidden behind a shutter that opens to reveal it.",
     demos: [
       {
@@ -169,6 +176,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "tape-deck",
     title: "TapeDeck",
+    kind: "Tape deck",
     blurb: "A music player you can feel the mechanics of. Both play a short built-in tune.",
     demos: [
       {
@@ -195,6 +203,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "heat-touch",
     title: "HeatTouch",
+    kind: "Heat touch",
     blurb: "The pointer leaves warmth behind that spreads and fades.",
     demos: [
       {
@@ -222,6 +231,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "magnet-board",
     title: "MagnetBoard",
+    kind: "Magnet board",
     blurb: "Things you can grab and move, held by magnets.",
     demos: [
       {
@@ -247,6 +257,7 @@ export const KIT_SECTIONS: KitSection[] = [
   {
     id: "wallpapers",
     title: "Wallpapers",
+    kind: "Wallpaper",
     blurb: "Live wallpapers for phone and desktop.",
     demos: [
       {

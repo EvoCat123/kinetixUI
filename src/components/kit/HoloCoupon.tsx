@@ -7,7 +7,20 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi, type KitViewGL } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitGl, kitHex, kitMix, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi, type KitViewGL } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const holoCouponColors = {
+  /** The dark page behind the coupon. */
+  backdrop: "#151027",
+  /** The coupon's card stock and the code box. */
+  paper: "#ffffff",
+  /** The stub, the label, the dashed code box and the discount. */
+  accent: "#6d4aff",
+  /** The heading and the code. */
+  ink: "#1d1530",
+};
+export type HoloCouponColors = typeof holoCouponColors;
 
 export interface HoloCouponProps {
   /** The discount printed under the sticker. */
@@ -18,12 +31,16 @@ export interface HoloCouponProps {
   onReveal?: () => void;
   /** Called with the code after it's been copied to the clipboard. */
   onCopy?: (code: string) => void;
+  /** Change any of its colours; the rest keep their defaults (see holoCouponColors). */
+  colors?: Partial<HoloCouponColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function HoloCoupon({ discount = "25% OFF", code = "KINETIX-25", onReveal, onCopy, className, style }: HoloCouponProps) {
+export function HoloCoupon({ discount = "25% OFF", code = "KINETIX-25", colors, onReveal, onCopy, className, style }: HoloCouponProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...holoCouponColors, ...colors });
   const revealCb = useRef(onReveal);
   revealCb.current = onReveal;
   const copyCb = useRef(onCopy);
@@ -31,15 +48,17 @@ export function HoloCoupon({ discount = "25% OFF", code = "KINETIX-25", onReveal
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const c = JSON.parse(palette) as HoloCouponColors;
     return kitMount(el, (kit) =>
       holoCoupon(kit, {
         discount,
         code,
+        colors: c,
         onReveal: () => revealCb.current?.(),
         onCopy: (c) => copyCb.current?.(c),
       })
     );
-  }, [discount, code]);
+  }, [discount, code, palette]);
   return (
     <div
       ref={ref}
@@ -68,9 +87,9 @@ const FONT_SPECS = ['700 40px "Space Grotesk"', '700 16px "JetBrains Mono"', '50
 const CSS = `
 .kx-holo-coupon-code{position:absolute;z-index:3;border:0;margin:0;padding:0;background:transparent;border-radius:10px;cursor:pointer;pointer-events:none;transition:background-color .2s ease, box-shadow .2s ease}
 .kx-holo-coupon-code.is-live{pointer-events:auto}
-.kx-holo-coupon-code.is-live:hover{background:rgba(109,74,255,.07);box-shadow:0 0 0 2px rgba(109,74,255,.35)}
-.kx-holo-coupon-code.is-live:active{background:rgba(109,74,255,.12)}
-.kx-holo-coupon-code:focus-visible{outline:2px solid #a78bfa;outline-offset:3px}
+.kx-holo-coupon-code.is-live:hover{background:var(--kx-holo-hover);box-shadow:0 0 0 2px var(--kx-holo-ring)}
+.kx-holo-coupon-code.is-live:active{background:var(--kx-holo-press)}
+.kx-holo-coupon-code:focus-visible{outline:2px solid var(--kx-holo-focus);outline-offset:3px}
 .kx-holo-coupon-copied{position:absolute;z-index:4;transform:translate(-50%,6px) scale(.94);opacity:0;pointer-events:none;background:#16121f;color:#fff;font:600 12px Inter,sans-serif;padding:6px 11px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .18s ease, transform .28s cubic-bezier(.2,.9,.3,1.3);white-space:nowrap}
 .kx-holo-coupon-copied.show{opacity:1;transform:translate(-50%,0) scale(1)}`;
 
@@ -90,6 +109,7 @@ uniform float uDis;
 uniform float uDpr;
 uniform sampler2D uMask;
 uniform vec2 uTexel;
+uniform vec3 uShade;
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p){
@@ -155,7 +175,7 @@ void main(){
     col += vec3(1.0, 0.97, 1.0) * smoothstep(0.07, 0.0, abs(dn - uDis)) * 1.4 * step(0.002, m.a);
   }
   float outA = a + sh * (1.0 - a);
-  vec3 outC = (col * a + vec3(0.12, 0.06, 0.25) * sh * (1.0 - a)) / max(outA, 0.0001);
+  vec3 outC = (col * a + uShade * sh * (1.0 - a)) / max(outA, 0.0001);
   gl_FragColor = vec4(clamp(outC, 0.0, 1.0), outA);
 }`;
 
@@ -210,6 +230,25 @@ function whenFontsReady(kit: Kit, id: string, css: string, specs: string[], fn: 
 
 function spacing(c: CanvasRenderingContext2D, px: number) {
   if ("letterSpacing" in c) c.letterSpacing = px + "px";
+}
+
+/** A colour scaled by `k` (keeps its hue, unlike mixing in black or white), then moved by `add` on every channel. */
+function tone(hex: string, k: number, add = 0) {
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(r * k + add, g * k + add, b * k + add);
+}
+
+/** A colour with its hue turned by `deg` degrees, keeping its brightness (as CSS hue-rotate does). */
+function hueTurn(hex: string, deg: number) {
+  const [r, g, b] = kitRgb(hex);
+  const a = (deg * Math.PI) / 180;
+  const cs = Math.cos(a);
+  const sn = Math.sin(a);
+  return kitHex(
+    r * (0.213 + cs * 0.787 - sn * 0.213) + g * (0.715 - cs * 0.715 - sn * 0.715) + b * (0.072 - cs * 0.072 + sn * 0.928),
+    r * (0.213 - cs * 0.213 + sn * 0.143) + g * (0.715 + cs * 0.285 + sn * 0.14) + b * (0.072 - cs * 0.072 - sn * 0.283),
+    r * (0.213 - cs * 0.213 - sn * 0.787) + g * (0.715 - cs * 0.715 + sn * 0.715) + b * (0.072 + cs * 0.928 + sn * 0.072)
+  );
 }
 
 function star4(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -448,8 +487,12 @@ interface Spark {
 
 function holoCoupon(
   kit: Kit,
-  opts: { discount: string; code: string; onReveal: () => void; onCopy: (code: string) => void }
+  opts: { discount: string; code: string; colors: HoloCouponColors; onReveal: () => void; onCopy: (code: string) => void }
 ): KitApi {
+  const C = opts.colors;
+  // The accent's lighter glow (the ready-to-copy pulse and focus ring).
+  const glow = kitShade(C.accent, 0.35);
+  const shade = kitGl(kitShade(C.accent, -0.75));
   const stage = kit.stage;
   const baseV = kit.canvas2d();
   // Without WebGL the sticker is a flat rainbow drawn on the top canvas.
@@ -500,6 +543,10 @@ function holoCoupon(
   btn.type = "button";
   btn.tabIndex = -1;
   btn.setAttribute("aria-label", `Copy the code ${opts.code}`);
+  btn.style.setProperty("--kx-holo-hover", kitAlpha(C.accent, 0.07));
+  btn.style.setProperty("--kx-holo-ring", kitAlpha(C.accent, 0.35));
+  btn.style.setProperty("--kx-holo-press", kitAlpha(C.accent, 0.12));
+  btn.style.setProperty("--kx-holo-focus", glow);
   const pill = kit.el("span", "kx-holo-coupon-copied");
   pill.textContent = "✓ Copied";
   stage.style.cursor = "none";
@@ -601,9 +648,9 @@ function holoCoupon(
     const { W, H, cx, cy, cw, ch, s, stubW, mainW, headH, fine, st, code, dpr } = L;
     c.clearRect(0, 0, W, H);
     let g = c.createRadialGradient(W * 0.25, H * 0.1, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.9);
-    g.addColorStop(0, "#2c2050");
-    g.addColorStop(0.5, "#151027");
-    g.addColorStop(1, "#0a0812");
+    g.addColorStop(0, tone(C.backdrop, 2.08));
+    g.addColorStop(0.5, C.backdrop);
+    g.addColorStop(1, kitShade(C.backdrop, -0.53));
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
     c.fillStyle = "rgba(255,255,255,0.045)";
@@ -634,7 +681,7 @@ function holoCoupon(
     c.shadowBlur = 44 * s * dpr;
     c.shadowOffsetY = 22 * s * dpr;
     outline();
-    c.fillStyle = "#f7f5ff";
+    c.fillStyle = kitMix(C.paper, C.accent, 0.055);
     c.fill();
     c.restore();
 
@@ -642,13 +689,13 @@ function holoCoupon(
     outline();
     c.clip();
     g = c.createLinearGradient(cx, cy, cx, cy + ch);
-    g.addColorStop(0, "#ffffff");
-    g.addColorStop(1, "#f1edff");
+    g.addColorStop(0, C.paper);
+    g.addColorStop(1, kitMix(C.paper, C.accent, 0.09));
     c.fillStyle = g;
     c.fillRect(cx, cy, mainW, ch);
     g = c.createLinearGradient(px, cy, cx + cw, cy + ch);
-    g.addColorStop(0, "#7b5cff");
-    g.addColorStop(1, "#4628c9");
+    g.addColorStop(0, kitShade(C.accent, 0.1));
+    g.addColorStop(1, tone(C.accent, 0.89, -26));
     c.fillStyle = g;
     c.fillRect(px, cy, stubW, ch);
     c.strokeStyle = "rgba(255,255,255,0.08)";
@@ -661,22 +708,22 @@ function holoCoupon(
 
     c.textAlign = "left";
     c.textBaseline = "middle";
-    c.fillStyle = "#6d4aff";
+    c.fillStyle = C.accent;
     c.font = `700 ${Math.max(7.5, 10.5 * s)}px Inter, sans-serif`;
     spacing(c, 2.6 * s);
     c.fillText("KINETIX MEMBERS", st.x, cy + headH * 0.36);
     spacing(c, 0);
-    c.fillStyle = "#1d1530";
+    c.fillStyle = C.ink;
     c.font = `600 ${Math.max(10, 14 * s)}px Inter, sans-serif`;
     c.fillText("Scratch to reveal your discount", st.x, cy + headH * 0.7, st.w);
 
     rr(c, st.x, st.y, st.w, st.h, 12 * s);
     g = c.createLinearGradient(st.x, st.y, st.x + st.w, st.y + st.h);
-    g.addColorStop(0, "#f0eaff");
-    g.addColorStop(1, "#e2d9ff");
+    g.addColorStop(0, kitMix(C.paper, C.accent, 0.11));
+    g.addColorStop(1, kitMix(C.paper, C.accent, 0.2));
     c.fillStyle = g;
     c.fill();
-    c.strokeStyle = "rgba(109,74,255,0.18)";
+    c.strokeStyle = kitAlpha(C.accent, 0.18);
     c.stroke();
 
     c.textAlign = "center";
@@ -685,17 +732,17 @@ function holoCoupon(
     c.font = `700 ${big}px "Space Grotesk", sans-serif`;
     spacing(c, -0.02 * big);
     g = c.createLinearGradient(st.x, st.y, st.x + st.w, st.y);
-    g.addColorStop(0, "#3b1fae");
-    g.addColorStop(1, "#7b2fd0");
+    g.addColorStop(0, tone(C.accent, 0.79, -27));
+    g.addColorStop(1, tone(hueTurn(C.accent, 15), 0.85));
     c.fillStyle = g;
     c.fillText(opts.discount, st.x + st.w / 2, st.y + st.h * 0.33);
     spacing(c, 0);
 
     rr(c, code.x, code.y, code.w, code.h, 10 * s);
-    c.fillStyle = "#ffffff";
+    c.fillStyle = C.paper;
     c.fill();
     c.setLineDash([5 * s, 4 * s]);
-    c.strokeStyle = "rgba(109,74,255,0.75)";
+    c.strokeStyle = kitAlpha(C.accent, 0.75);
     c.lineWidth = 1.4;
     c.stroke();
     c.setLineDash([]);
@@ -703,22 +750,22 @@ function holoCoupon(
     const ix = code.x + code.w - code.h * 0.62;
     const iy = code.y + code.h / 2;
     const textCx = code.x + (code.w - code.h * 0.55) / 2 + code.h * 0.08;
-    c.fillStyle = "#1d1530";
+    c.fillStyle = C.ink;
     c.font = `700 ${code.h * 0.4}px "JetBrains Mono", ui-monospace, monospace`;
     spacing(c, 1.2 * s);
     c.fillText(opts.code, textCx, iy + 0.5, code.w - code.h * 0.9);
     spacing(c, 0);
-    c.strokeStyle = "#6d4aff";
+    c.strokeStyle = C.accent;
     c.lineWidth = 1.4;
     rr(c, ix - icon * 0.35, iy - icon * 0.55, icon * 0.8, icon * 0.9, 2 * s);
     c.stroke();
-    c.fillStyle = "#ffffff";
+    c.fillStyle = C.paper;
     rr(c, ix - icon * 0.6 + 0.5, iy - icon * 0.3, icon * 0.8, icon * 0.9, 2 * s);
     c.fill();
     c.stroke();
 
     c.textAlign = "left";
-    c.fillStyle = "#8a84a0";
+    c.fillStyle = kitMix(kitMix(C.ink, C.paper, 0.5), C.accent, 0.1);
     c.font = `500 ${Math.max(7, 9.5 * s)}px Inter, sans-serif`;
     c.fillText("One use per customer · ends 31 Dec · kinetixUI sample", st.x, cy + ch - fine * 0.48, st.w);
 
@@ -741,7 +788,7 @@ function holoCoupon(
     spacing(c, 0);
     c.restore();
 
-    c.strokeStyle = "rgba(109,74,255,0.4)";
+    c.strokeStyle = kitAlpha(C.accent, 0.4);
     c.lineWidth = 1.2;
     c.setLineDash([3 * s, 4 * s]);
     c.beginPath();
@@ -871,7 +918,7 @@ function holoCoupon(
     const c = top;
     c.save();
     c.translate(x, y);
-    c.fillStyle = "rgba(10,5,30,0.3)";
+    c.fillStyle = kitAlpha(kitShade(C.accent, -0.88), 0.3);
     c.beginPath();
     c.ellipse(4, 6 - k * 3, r, r * (1 - 0.45 * k), 0, 0, TAU);
     c.fill();
@@ -918,7 +965,7 @@ function holoCoupon(
       if (age > 0.9) {
         const grow = ph * 9 * s;
         rr(c, code.x - grow, code.y - grow, code.w + grow * 2, code.h + grow * 2, 10 * s + grow);
-        c.strokeStyle = `rgba(167,139,250,${0.7 * (1 - ph)})`;
+        c.strokeStyle = kitAlpha(glow, 0.7 * (1 - ph));
         c.lineWidth = 2;
         c.stroke();
       }
@@ -1025,6 +1072,7 @@ function holoCoupon(
           gl.uniform1f(quad.u("uDis"), revealed ? dissolve : 0);
           gl.uniform1f(quad.u("uDpr"), d);
           gl.uniform2f(quad.u("uTexel"), 1.3 / st.w, 1.3 / st.h);
+          gl.uniform3f(quad.u("uShade"), ...shade);
           quad.draw();
         }
       }

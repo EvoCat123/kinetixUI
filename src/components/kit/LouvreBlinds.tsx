@@ -7,13 +7,28 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitLerp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitLerp, kitMount, kitRand, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const louvreBlindsColors = {
+  /** The wall around the window, and the recess the blind hangs in. */
+  wall: "#4a3127",
+  /** The slats and the two rails. */
+  wood: "#c58c55",
+  /** The postcard's paper, under the picture. */
+  paper: "#f4ebda",
+  /** The sunlight through the gaps: the stripes, the dust in them and the warm glow on the wall. */
+  sun: "#ffb060",
+};
+export type LouvreBlindsColors = typeof louvreBlindsColors;
 
 export interface LouvreBlindsProps {
   /** The postcard's title, under the picture. */
   title?: string;
   /** The small line under the title. */
   caption?: string;
+  /** Change any of its colours; the rest keep their defaults (see louvreBlindsColors). */
+  colors?: Partial<LouvreBlindsColors>;
   /** Extra class names for the wrapper. */
   className?: string;
   /** Extra styles for the wrapper (it fills its parent by default). */
@@ -23,15 +38,19 @@ export interface LouvreBlindsProps {
 export function LouvreBlinds({
   title = "Golden Hour",
   caption = "Late light on the coast  ·  18:42",
+  colors,
   className,
   style,
 }: LouvreBlindsProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...louvreBlindsColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => louvreBlinds(kit, { title, caption }));
-  }, [title, caption]);
+    const c = JSON.parse(palette) as LouvreBlindsColors;
+    return kitMount(el, (kit) => louvreBlinds(kit, { title, caption, colors: c }));
+  }, [title, caption, palette]);
   return (
     <div
       ref={ref}
@@ -160,7 +179,7 @@ function ridgePath(x: Ctx, arr: number[], X0: number, X1: number, bottom: number
 
 /* ------------------------------------------------------------------ the postcard and the slats */
 
-function paintPostcard(W: number, H: number, title: string, caption: string) {
+function paintPostcard(W: number, H: number, title: string, caption: string, paper: string) {
   const c = mk(W, H),
     x = ctx2d(c),
     r = kitRand(41);
@@ -246,7 +265,7 @@ function paintPostcard(W: number, H: number, title: string, caption: string) {
     x.stroke();
   }
   // paper
-  x.fillStyle = "#f4ebda";
+  x.fillStyle = paper;
   x.fillRect(0, ph, W, H - ph);
   x.fillStyle = "rgba(120,90,60,0.12)";
   x.fillRect(0, ph, W, 3);
@@ -264,7 +283,7 @@ function paintPostcard(W: number, H: number, title: string, caption: string) {
     sty = ph + (H - ph) * 0.18,
     sw = H * 0.13,
     sh = H * 0.16;
-  x.fillStyle = "#e9dcc4";
+  x.fillStyle = kitShade(paper, -0.05);
   x.fillRect(stx, sty, sw, sh);
   x.strokeStyle = "#c46a4a";
   x.lineWidth = 2;
@@ -290,20 +309,22 @@ function paintPostcard(W: number, H: number, title: string, caption: string) {
   return c;
 }
 
-function woodSlat(W: number, H: number) {
+function woodSlat(W: number, H: number, wood: string) {
   const c = mk(W, H),
     x = ctx2d(c),
     r = kitRand(5);
+  const grain = kitShade(wood, -0.44),
+    sheen = kitShade(wood, 0.55);
   x.fillStyle = lin(x, 0, 0, 0, H, [
-    [0, "#d8a46c"],
-    [0.5, "#c58c55"],
-    [1, "#a86f3e"],
+    [0, kitShade(wood, 0.15)],
+    [0.5, wood],
+    [1, kitShade(wood, -0.15)],
   ]);
   x.fillRect(0, 0, W, H);
   for (let i = 0; i < 70; i++) {
     const y = r() * H,
       a = 0.05 + r() * 0.12;
-    x.strokeStyle = r() < 0.6 ? `rgba(110,60,25,${a})` : `rgba(255,220,170,${a * 0.8})`;
+    x.strokeStyle = r() < 0.6 ? kitAlpha(grain, a) : kitAlpha(sheen, a * 0.8);
     x.lineWidth = 0.6 + r() * 1.4;
     x.beginPath();
     x.moveTo(0, y);
@@ -316,7 +337,7 @@ function woodSlat(W: number, H: number) {
   for (let i = 0; i < 4; i++) {
     const kx = r() * W,
       ky = H * (0.3 + r() * 0.4);
-    x.strokeStyle = "rgba(100,55,25,0.25)";
+    x.strokeStyle = kitAlpha(kitShade(wood, -0.5), 0.25);
     x.lineWidth = 1;
     x.beginPath();
     x.ellipse(kx, ky, 8 + r() * 10, H * 0.18, 0, 0, 7);
@@ -336,8 +357,18 @@ interface Mote {
   ph: number;
 }
 
-function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitApi {
+function louvreBlinds(kit: Kit, opts: { title: string; caption: string; colors: LouvreBlindsColors }): KitApi {
   const { stage } = kit;
+  const c = opts.colors;
+  // Shades of each colour, worked out once.
+  const wallLow = kitShade(c.wall, -0.5),
+    recess = kitShade(c.wall, -0.43);
+  const woodHi = kitShade(c.wood, 0.75),
+    woodLo = kitShade(c.wood, -0.8),
+    woodShade = kitShade(c.wood, -0.9),
+    woodEdge = kitShade(c.wood, -0.44);
+  const sunOnWood = kitShade(c.sun, 0.1),
+    dust = kitShade(c.sun, 0.65);
   // The postcard's title is set in Fraunces.
   kit.css(
     "louvre-blinds-font",
@@ -345,7 +376,7 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
   );
   const view = kit.canvas2d();
   const ctx = view.ctx;
-  const paint = () => paintPostcard(1000, 800, opts.title, opts.caption);
+  const paint = () => paintPostcard(1000, 800, opts.title, opts.caption, c.paper);
   let post = paint();
   // Repaint the postcard once its fonts are in. The Fraunces stylesheet arrives asynchronously, so keep
   // asking until the face exists.
@@ -366,7 +397,7 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
     );
   };
   waitFonts(40);
-  const wood = woodSlat(1400, 44);
+  const wood = woodSlat(1400, 44, c.wood);
   const plaster = (() => {
     const S = 220,
       n = noise(S, S, 23, 10, 4),
@@ -466,8 +497,8 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
 
       // ---- wall
       ctx.fillStyle = lin(ctx, 0, 0, 0, H, [
-        [0, "#4a3127"],
-        [1, "#24160f"],
+        [0, c.wall],
+        [1, wallLow],
       ]);
       ctx.fillRect(0, 0, W, H);
       if (pat) {
@@ -475,7 +506,7 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
         ctx.fillRect(0, 0, W, H);
       }
       ctx.fillStyle = rad(ctx, card.x + card.w / 2, card.y + card.h / 2, Math.max(W, H) * 0.7, [
-        [0, "rgba(255,170,90,0.12)"],
+        [0, kitAlpha(c.sun, 0.12)],
         [1, "rgba(0,0,0,0.35)"],
       ]);
       ctx.fillRect(0, 0, W, H);
@@ -486,11 +517,11 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
       ctx.shadowBlur = 26 * dpr;
       ctx.shadowOffsetY = 10 * dpr;
       rr(ctx, card.x - 12, card.y - 22, card.w + 24, card.h + 36, 8);
-      ctx.fillStyle = "#2a1a12";
+      ctx.fillStyle = recess;
       ctx.fill();
       ctx.restore();
       rr(ctx, card.x - 12, card.y - 22, card.w + 24, card.h + 36, 8);
-      ctx.strokeStyle = "rgba(255,210,160,0.1)";
+      ctx.strokeStyle = kitAlpha(kitShade(c.sun, 0.4), 0.1);
       ctx.lineWidth = 1;
       ctx.stroke();
 
@@ -530,7 +561,7 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
       wc.clearRect(0, 0, warmC.width, warmC.height);
       wc.drawImage(lightC, 0, 0);
       wc.globalCompositeOperation = "source-in";
-      wc.fillStyle = "#ffb060";
+      wc.fillStyle = c.sun;
       wc.fillRect(0, 0, warmC.width, warmC.height);
 
       // ---- card in the shade, then the sun
@@ -570,7 +601,7 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
         let lit = 0;
         for (const [yc, hw, I] of stripes) if (Math.abs(yy - yc) < hw) lit = Math.max(lit, I);
         if (lit < 0.05) continue;
-        ctx.fillStyle = `rgba(255,230,190,${lit * (0.45 + 0.35 * Math.sin(t * 2 + m.ph))})`;
+        ctx.fillStyle = kitAlpha(dust, lit * (0.45 + 0.35 * Math.sin(t * 2 + m.ph)));
         ctx.beginPath();
         ctx.arc(card.x + px + Math.sin(t * 0.7 + m.ph) * 3, card.y + py, m.s, 0, 7);
         ctx.fill();
@@ -586,24 +617,24 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
         const th = 2.4 * Math.sin(a) + 0.6;
         const top = yc - ph / 2;
         // thickness (edge) below the face
-        ctx.fillStyle = "#6e4325";
+        ctx.fillStyle = woodEdge;
         ctx.fillRect(card.x - over, top + ph - 0.5, card.w + over * 2, th);
         if (ph > 0.4) {
           ctx.drawImage(wood, 0, 0, wood.width, wood.height, card.x - over, top, card.w + over * 2, ph);
           ctx.fillStyle = lin(ctx, 0, top, 0, top + ph, [
-            [0, "rgba(255,236,205,0.22)"],
-            [0.45, "rgba(255,236,205,0)"],
-            [1, "rgba(40,18,6,0.32)"],
+            [0, kitAlpha(woodHi, 0.22)],
+            [0.45, kitAlpha(woodHi, 0)],
+            [1, kitAlpha(woodLo, 0.32)],
           ]);
           ctx.fillRect(card.x - over, top, card.w + over * 2, ph);
           // the more it tilts, the more of the sunlit top face we see
-          ctx.fillStyle = `rgba(255,190,110,${0.18 * Math.sin(a)})`;
+          ctx.fillStyle = kitAlpha(sunOnWood, 0.18 * Math.sin(a));
           ctx.fillRect(card.x - over, top, card.w + over * 2, ph);
           // closed slats sit in shade
-          ctx.fillStyle = `rgba(20,8,2,${0.28 * (1 - Math.sin(a))})`;
+          ctx.fillStyle = kitAlpha(woodShade, 0.28 * (1 - Math.sin(a)));
           ctx.fillRect(card.x - over, top, card.w + over * 2, ph);
         }
-        ctx.fillStyle = `rgba(255,235,200,${0.35 + 0.4 * Math.sin(a)})`;
+        ctx.fillStyle = kitAlpha(woodHi, 0.35 + 0.4 * Math.sin(a));
         ctx.fillRect(card.x - over, top, card.w + over * 2, 1);
       }
       // ladder cords
@@ -635,17 +666,17 @@ function louvreBlinds(kit: Kit, opts: { title: string; caption: string }): KitAp
       ctx.shadowOffsetY = 4 * dpr;
       rr(ctx, card.x - 14, card.y - 20, card.w + 28, 17, 4);
       ctx.fillStyle = lin(ctx, 0, card.y - 20, 0, card.y - 3, [
-        [0, "#d9a36a"],
-        [1, "#9a6334"],
+        [0, kitShade(c.wood, 0.15)],
+        [1, kitShade(c.wood, -0.22)],
       ]);
       ctx.fill();
       ctx.restore();
-      ctx.fillStyle = "rgba(255,240,215,0.45)";
+      ctx.fillStyle = kitAlpha(kitShade(c.wood, 0.8), 0.45);
       ctx.fillRect(card.x - 12, card.y - 19, card.w + 24, 1);
       rr(ctx, card.x - 10, card.y + card.h + 2, card.w + 20, 9, 3);
       ctx.fillStyle = lin(ctx, 0, card.y + card.h + 2, 0, card.y + card.h + 11, [
-        [0, "#c8915a"],
-        [1, "#8a5630"],
+        [0, c.wood],
+        [1, kitShade(c.wood, -0.3)],
       ]);
       ctx.fill();
       // tilt wand

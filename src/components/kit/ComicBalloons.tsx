@@ -7,20 +7,40 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitLerp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitLerp, kitMount, kitRand, kitRgb, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const comicBalloonsColors = {
+  /** The sky behind the two characters, with its halftone dots. */
+  sky: "#2a9fe6",
+  /** Pip, the cat on the left. */
+  cat: "#ffc93c",
+  /** Bolt, the robot on the right. */
+  robot: "#ef3b4a",
+  /** The speech balloons. */
+  balloon: "#fffef8",
+  /** The caption box in the corner. */
+  caption: "#ffe14d",
+};
+export type ComicBalloonsColors = typeof comicBalloonsColors;
 
 export interface ComicBalloonsProps {
+  /** Change any of its colours; the rest keep their defaults (see comicBalloonsColors). */
+  colors?: Partial<ComicBalloonsColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function ComicBalloons({ className, style }: ComicBalloonsProps) {
+export function ComicBalloons({ colors, className, style }: ComicBalloonsProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...comicBalloonsColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => comicBalloons(kit));
-  }, []);
+    const c = JSON.parse(palette) as ComicBalloonsColors;
+    return kitMount(el, (kit) => comicBalloons(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -119,7 +139,14 @@ function comicWaitForFont(kit: Kit, spec: string, maxMs: number, done: () => voi
   attempt();
 }
 
-function comicBalloons(kit: Kit): KitApi {
+/** A tone of a colour that keeps its hue: p below 1 lifts it toward white, above 1 deepens it; k then scales it. */
+function comicTone(hex: string, p: number, k = 1): string {
+  const [r, g, b] = kitRgb(hex);
+  const f = (v: number) => 255 * k * Math.pow(v / 255, p);
+  return kitHex(f(r), f(g), f(b));
+}
+
+function comicBalloons(kit: Kit, pal: ComicBalloonsColors): KitApi {
   const stage = kit.stage;
   // The lettering font, loaded by the component itself.
   kit.css("comic-balloons-font", "@import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');");
@@ -132,6 +159,10 @@ function comicBalloons(kit: Kit): KitApi {
   comicWaitForFont(kit, '24px "Bangers"', 2500, () => (fontReady = true));
 
   const INK = "#141414";
+  // The halftone shading and Pip's belly are tones of the characters' own colours.
+  const catShade = kitAlpha(comicTone(pal.cat, 2.61, 0.84), 0.6);
+  const catBelly = comicTone(pal.cat, 0.31, 0.99);
+  const robotShade = kitAlpha(comicTone(pal.robot, 1.52, 0.54), 0.5);
   const FONT = 'Bangers, "Comic Sans MS", "Chalkboard SE", Impact, sans-serif';
   const TAU = Math.PI * 2;
   let P = { x: 0, y: 0, w: 1, h: 1 };
@@ -173,8 +204,8 @@ function comicBalloons(kit: Kit): KitApi {
     const cy = P.h * 0.8;
     const far = Math.hypot(P.w, P.h);
     const grd = g.createRadialGradient(cx, cy, 10, cx, cy, far * 0.75);
-    grd.addColorStop(0, "#8fdcff");
-    grd.addColorStop(1, "#2a9fe6");
+    grd.addColorStop(0, comicTone(pal.sky, 0.35, 1.03));
+    grd.addColorStop(1, pal.sky);
     g.fillStyle = grd;
     g.fillRect(0, 0, P.w, P.h);
     // sunburst
@@ -196,7 +227,7 @@ function comicBalloons(kit: Kit): KitApi {
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
     const D = far * 0.6;
-    g.fillStyle = "rgba(16,92,190,0.42)";
+    g.fillStyle = kitAlpha(comicTone(pal.sky, 1.71, 0.86), 0.42);
     g.beginPath();
     for (let v = -D; v < D; v += cell) {
       for (let u = -D; u < D; u += cell) {
@@ -384,12 +415,12 @@ function comicBalloons(kit: Kit): KitApi {
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(3, r * 0.065);
     ctx.strokeStyle = INK;
-    const Y = "#ffc93c";
-    const S = "rgba(226,102,18,0.6)";
+    const Y = pal.cat;
+    const S = catShade;
     shape(() => rr(-0.82 * r, 0.6 * r, 1.64 * r, 2.4 * r, 0.55 * r), Y, S, -0.82 * r, 0.6 * r, 0.82 * r, 2.4 * r);
     ctx.beginPath();
     ctx.ellipse(0, 1.3 * r, 0.42 * r, 0.42 * r, 0, 0, TAU);
-    ctx.fillStyle = "#ffe7a3";
+    ctx.fillStyle = catBelly;
     ctx.fill();
     for (const s of [-1, 1]) {
       const ear = () => {
@@ -467,8 +498,8 @@ function comicBalloons(kit: Kit): KitApi {
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(3, r * 0.065);
     ctx.strokeStyle = INK;
-    const RED = "#ef3b4a";
-    const S = "rgba(120,8,28,0.5)";
+    const RED = pal.robot;
+    const S = robotShade;
     shape(() => rr(-0.95 * r, 0.66 * r, 1.9 * r, 2.4 * r, 0.22 * r), RED, S, -0.95 * r, 0.66 * r, 0.95 * r, 2.4 * r);
     // chest panel
     ctx.beginPath();
@@ -758,7 +789,7 @@ function comicBalloons(kit: Kit): KitApi {
     }
     ctx.restore();
 
-    ctx.fillStyle = "#fffef8";
+    ctx.fillStyle = pal.balloon;
     if (b.kind === "think") {
       cloud(g, b.seed, "draw");
     } else if (b.kind === "shout") {
@@ -829,7 +860,7 @@ function comicBalloons(kit: Kit): KitApi {
     ctx.scale(1, s);
     ctx.fillStyle = "rgba(10,10,10,0.88)";
     ctx.fillRect(3, 4, w, h);
-    ctx.fillStyle = "#ffe14d";
+    ctx.fillStyle = pal.caption;
     ctx.fillRect(0, 0, w, h);
     ctx.lineWidth = Math.max(2.4, fs * 0.13);
     ctx.strokeStyle = INK;

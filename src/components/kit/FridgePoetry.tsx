@@ -7,7 +7,18 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitClamp, kitHex, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const fridgePoetryColors = {
+  /** The fridge door's enamel. */
+  door: "#d9e8e0",
+  /** The magnets' card. */
+  magnets: "#fffefa",
+  /** The words printed on the magnets. */
+  ink: "#151515",
+};
+export type FridgePoetryColors = typeof fridgePoetryColors;
 
 export interface FridgePoetryProps {
   /**
@@ -15,19 +26,24 @@ export interface FridgePoetryProps {
    * Any other list is laid out in loose, slightly tilted rows across the door.
    */
   words?: string[];
+  /** Change any of its colours; the rest keep their defaults (see fridgePoetryColors). */
+  colors?: Partial<FridgePoetryColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function FridgePoetry({ words, className, style }: FridgePoetryProps) {
+export function FridgePoetry({ words, colors, className, style }: FridgePoetryProps) {
   const ref = useRef<HTMLDivElement>(null);
   const wordsKey = words?.join("\u0000");
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...fridgePoetryColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const list = wordsKey === undefined ? undefined : wordsKey.split("\u0000");
-    return kitMount(el, (kit) => fridgePoetry(kit, list));
-  }, [wordsKey]);
+    const c = JSON.parse(palette) as FridgePoetryColors;
+    return kitMount(el, (kit) => fridgePoetry(kit, list, c));
+  }, [wordsKey, palette]);
   return (
     <div
       ref={ref}
@@ -59,25 +75,25 @@ const POETRY_SPECKLE =
 
 const POETRY_CSS = `
 .kx-fp-root{position:absolute;inset:0;overflow:hidden;
-  background:radial-gradient(150% 110% at 12% -10%,#eef6f1 0%,#d9e8e0 46%,#c3d8ce 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -40px 70px rgba(50,85,72,.13)}
+  background:radial-gradient(150% 110% at 12% -10%,var(--fp-hi) 0%,var(--fp-door) 46%,var(--fp-lo) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -40px 70px rgba(var(--fp-shadow),.13)}
 .kx-fp-root::before{content:"";position:absolute;inset:0;pointer-events:none;
   background-image:url("${POETRY_BRUSHED}"),url("${POETRY_SPECKLE}");mix-blend-mode:multiply;opacity:.9}
 .kx-fp-root::after{content:"";position:absolute;top:0;right:0;bottom:0;width:8px;pointer-events:none;
-  background:linear-gradient(90deg,rgba(40,60,52,.05),rgba(40,60,52,.26));box-shadow:-1px 0 0 rgba(255,255,255,.55)}
+  background:linear-gradient(90deg,rgba(var(--fp-shadow),.05),rgba(var(--fp-shadow),.26));box-shadow:-1px 0 0 rgba(255,255,255,.55)}
 .kx-fp-sheen{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(104deg,transparent 18%,rgba(255,255,255,.34) 36%,rgba(255,255,255,.06) 47%,transparent 56%)}
 .kx-fp-handle{position:absolute;right:22px;top:10%;bottom:10%;width:12px;border-radius:6px;pointer-events:none;
   background:linear-gradient(90deg,#727c83 0%,#dfe5e9 26%,#ffffff 40%,#b5bec4 62%,#6b747b 100%);
-  box-shadow:-7px 5px 12px rgba(30,55,46,.24),inset 0 0 0 .5px rgba(0,0,0,.22)}
+  box-shadow:-7px 5px 12px rgba(var(--fp-shadow),.24),inset 0 0 0 .5px rgba(0,0,0,.22)}
 .kx-fp-handle i{position:absolute;left:-3px;right:-3px;height:18px;border-radius:3px;
-  background:linear-gradient(90deg,#7e878e,#e3e8eb 45%,#8b949b);box-shadow:0 2px 4px rgba(30,55,46,.25)}
+  background:linear-gradient(90deg,#7e878e,#e3e8eb 45%,#8b949b);box-shadow:0 2px 4px rgba(var(--fp-shadow),.25)}
 .kx-fp-handle i:first-child{top:-5px}
 .kx-fp-handle i:last-child{bottom:-5px}
 .kx-fp-tile{position:absolute;left:0;top:0;padding:3px 8px 5px;border-radius:1.5px;white-space:nowrap;
-  font-family:Fraunces,Georgia,"Times New Roman",serif;font-weight:500;line-height:1.15;color:#151515;
+  font-family:Fraunces,Georgia,"Times New Roman",serif;font-weight:500;line-height:1.15;color:var(--fp-ink);
   font-variation-settings:"opsz" 30;letter-spacing:.005em;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
-  background:linear-gradient(180deg,#fffefa,#f6f2e8);will-change:transform;transform-origin:50% 50%}
+  will-change:transform;transform-origin:50% 50%}
 .kx-fp-tile.is-held{cursor:grabbing}
 .kx-fp-root.is-loading .kx-fp-tile{visibility:hidden}
 `;
@@ -157,7 +173,7 @@ function poetryWaitForFont(kit: Kit, spec: string, maxMs: number, done: () => vo
   attempt();
 }
 
-function fridgePoetry(kit: Kit, words: string[] | undefined): KitApi {
+function fridgePoetry(kit: Kit, words: string[] | undefined, c: FridgePoetryColors): KitApi {
   const stage = kit.stage;
   kit.css("fridge-poetry", POETRY_CSS);
   // The magnets' typeface, loaded by the component itself.
@@ -167,6 +183,19 @@ function fridgePoetry(kit: Kit, words: string[] | undefined): KitApi {
   );
   const root = kit.el("div", "kx-fp-root is-loading");
   root.innerHTML = '<div class="kx-fp-sheen"></div><div class="kx-fp-handle"><i></i><i></i></div>';
+  // The door's colours go on the door itself (the stylesheet is shared by every fridge on the page):
+  // a little lighter and darker for its sheen, and a deep shade of it for the shadows cast on it.
+  const lift = (n: number) => {
+    const [r, g, b] = kitRgb(c.door);
+    return kitHex(r + n, g + n, b + n);
+  };
+  const shadow = kitRgb(kitShade(c.door, -0.8)).join(",");
+  root.style.setProperty("--fp-hi", lift(18));
+  root.style.setProperty("--fp-door", c.door);
+  root.style.setProperty("--fp-lo", lift(-18));
+  root.style.setProperty("--fp-shadow", shadow);
+  root.style.setProperty("--fp-ink", c.ink);
+  const card = kitRgb(c.magnets);
 
   const poem = POEM.map((p) => p[0]);
   const list = (words ?? poem).filter((w) => w.trim() !== "");
@@ -189,8 +218,10 @@ function fridgePoetry(kit: Kit, words: string[] | undefined): KitApi {
     const el = document.createElement("div");
     el.className = "kx-fp-tile";
     el.textContent = text;
-    const shade = 248 + ((i * 37) % 7);
-    el.style.background = `linear-gradient(180deg,rgb(255,254,${shade}),rgb(${shade - 2},${shade - 6},${shade - 16}))`;
+    // each magnet a shade different, and a touch darker and warmer at the bottom
+    const d = ((i * 37) % 7) - 2;
+    const [r, g, b] = card;
+    el.style.background = `linear-gradient(180deg,${kitHex(r + d, g + d, b + d)},${kitHex(r * 0.973 + d, g * 0.961 + d, b * 0.937 + d)})`;
     root.appendChild(el);
     const spot = custom ? null : POEM[i];
     const a0 = spot ? spot[3] : Math.round((tilt() * 2 - 1) * 10) / 2;
@@ -368,9 +399,9 @@ function fridgePoetry(kit: Kit, words: string[] | undefined): KitApi {
     const L = t.lift;
     t.el.style.boxShadow = `0 1px 0 rgba(0,0,0,.07),0 ${(1 + 10 * L).toFixed(1)}px ${(2 + 16 * L).toFixed(
       1
-    )}px rgba(20,45,36,${(0.24 + 0.06 * L).toFixed(3)}),0 ${(3 + 14 * L).toFixed(1)}px ${(6 + 22 * L).toFixed(
+    )}px rgba(${shadow},${(0.24 + 0.06 * L).toFixed(3)}),0 ${(3 + 14 * L).toFixed(1)}px ${(6 + 22 * L).toFixed(
       1
-    )}px rgba(20,45,36,${(0.08 + 0.1 * L).toFixed(3)})`;
+    )}px rgba(${shadow},${(0.08 + 0.1 * L).toFixed(3)})`;
   }
 
   const applyAll = () =>

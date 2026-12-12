@@ -7,22 +7,42 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitLerp, kitMount, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+import { kitClamp, kitGl, kitLerp, kitMount, kitRgb, kitSmooth, type Kit, type KitApi } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const liquidCrystalColors = {
+  /** The glossy lacquer where it is cool. */
+  surface: "#020203",
+  /** The coolest ring, at the edge of a touch. */
+  cool: "#ff1919",
+  /** The middle ring; the rings run through the hues between cool, warm and hot. */
+  warm: "#19ff4c",
+  /** The hottest ring, before the centre sinks dark. */
+  hot: "#7e19ff",
+  /** The studio light that shines and glints on it. */
+  light: "#fff7ed",
+};
+export type LiquidCrystalColors = typeof liquidCrystalColors;
 
 export interface LiquidCrystalProps {
+  /** Change any of its colours; the rest keep their defaults (see liquidCrystalColors). */
+  colors?: Partial<LiquidCrystalColors>;
   /** Class name for the wrapper, which fills its parent. */
   className?: string;
   /** Inline styles for the wrapper. */
   style?: CSSProperties;
 }
 
-export function LiquidCrystal({ className, style }: LiquidCrystalProps) {
+export function LiquidCrystal({ colors, className, style }: LiquidCrystalProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...liquidCrystalColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => liquidCrystal(kit));
-  }, []);
+    const c = JSON.parse(palette) as LiquidCrystalColors;
+    return kitMount(el, (kit) => liquidCrystal(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -102,6 +122,9 @@ varying vec2 vUv;
 uniform vec2 uView;
 uniform vec2 uLight;
 uniform float uLightOn, uTime;
+uniform vec3 uSurface, uLightCol;
+// the ring colours as hue, saturation and value: cool, warm, hot
+uniform vec3 uRingH, uRingS, uRingV;
 vec3 hsv(float h, float s, float v){ vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
 void main(){
   vec2 sp = vUv * uRes;
@@ -112,14 +135,14 @@ void main(){
   float aspect = uView.x / uView.y;
   vec2 a = vec2(aspect, 1.0);
 
-  // glossy black lacquer with a studio softbox reflection
-  vec3 col = vec3(0.006, 0.006, 0.010);
+  // glossy lacquer with a studio softbox reflection
+  vec3 col = uSurface;
   float diag = (vUv.x * aspect * 0.55 - vUv.y) + 0.30 + (uLight.x - 0.5) * 0.18 + n.x * 0.35;
   float band = smoothstep(0.22, 0.0, abs(diag)) * 0.8 + smoothstep(0.5, 0.0, abs(diag)) * 0.2;
-  col += vec3(0.045, 0.045, 0.06) * band;
-  col += vec3(0.02, 0.02, 0.03) * smoothstep(0.4, 1.0, vUv.y);
+  col += uLightCol * 0.047 * band;
+  col += uLightCol * 0.021 * smoothstep(0.4, 1.0, vUv.y);
 
-  // thermochromic liquid crystal: black when cool, rainbow bands as it warms
+  // thermochromic liquid crystal: dark when cool, bands of colour as it warms
   float on = smoothstep(0.03, 0.07, h);
   float x = clamp((h - 0.04) / 0.62, 0.0, 1.0);
   // Real sheets show distinct colour rings, not one smooth gradient: step the hue into bands with crisp edges.
@@ -127,11 +150,14 @@ void main(){
   float fb = fract(x * NB);
   float xs = (floor(x * NB) + smoothstep(0.4, 0.6, fb)) / NB;
   float irid = 0.03 * sin(dot((vUv - uLight) * a, vec2(7.0, 5.0)) + uTime * 0.4) + n.x * 0.05;
-  float hue = 0.74 * xs + irid; // red, orange, yellow, green, teal, blue, violet
-  vec3 tlc = hsv(hue, 0.9, 1.0);
-  tlc *= mix(0.55, 1.0, smoothstep(0.0, 0.14, x));          // the coolest ring is a dim bronze-red
-  tlc *= mix(1.0, 0.22, smoothstep(0.72, 1.0, x));          // the hottest spots sink to deep blue-black
-  tlc += vec3(0.9, 0.95, 1.0) * (1.0 - smoothstep(0.0, 0.05, abs(fb - 0.5))) * 0.22 * on * (1.0 - x); // thin bright seam between rings
+  // cool to warm to hot through the hues between (by default red, orange, yellow, green, teal, blue, violet)
+  float k = xs * 2.0;
+  vec3 w = k < 1.0 ? vec3(1.0 - k, k, 0.0) : vec3(0.0, 2.0 - k, k - 1.0);
+  float hue = dot(w, uRingH) + irid;
+  vec3 tlc = hsv(hue, dot(w, uRingS), dot(w, uRingV));
+  tlc *= mix(0.55, 1.0, smoothstep(0.0, 0.14, x));          // the coolest ring is dim (a bronze-red by default)
+  tlc *= mix(1.0, 0.22, smoothstep(0.72, 1.0, x));          // the hottest spots sink nearly to black
+  tlc += uLightCol * (1.0 - smoothstep(0.0, 0.05, abs(fb - 0.5))) * 0.22 * on * (1.0 - x); // thin bright seam between rings
   tlc *= 0.78 + 0.22 * band;
   col = mix(col, tlc * 0.85, on * 0.95);
 
@@ -141,7 +167,7 @@ void main(){
   float spec = pow(max(dot(n, H), 0.0), 70.0);
   float glint = pow(max(dot(n, H), 0.0), 600.0);
   col *= 0.86 + 0.22 * max(dot(n, L), 0.0);
-  col += vec3(1.0, 0.97, 0.93) * (spec * 0.32 + glint * 0.5) * uLightOn;
+  col += uLightCol * (spec * 0.32 + glint * 0.5) * uLightOn;
 
   vec2 vq = vUv - 0.5;
   col *= 1.0 - 0.5 * dot(vq, vq);
@@ -166,13 +192,38 @@ const HAND: Capsule[] = [
 const SCALE = 2.4;
 const P = { steps: 2, diff: 0.3, cool: 0.0016, coolC: 0.000025, hover: 0, down: 0.16, r0: 8.5, r1: 18, grow: 1.6 };
 
-function liquidCrystal(kit: Kit): KitApi {
+/** A colour's hue, saturation and value, each 0..1. */
+function lcHsv(hex: string): [number, number, number] {
+  const [r, g, b] = kitRgb(hex);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  let h = 0;
+  if (d > 0) {
+    if (max === r) h = ((g - b) / d + 6) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+  }
+  return [h / 6, max > 0 ? d / max : 0, max / 255];
+}
+
+function liquidCrystal(kit: Kit, c: LiquidCrystalColors): KitApi {
   const view = kit.canvasGL();
   const gl = view.gl;
   const ptr = kit.pointer();
 
   const step = kit.quad(gl, STEP);
   const show = kit.quad(gl, CRYSTAL);
+
+  // The rings run from cool to warm to hot through the hues between, the short way round each time.
+  const ring = [c.cool, c.warm, c.hot].map(lcHsv);
+  // A grey has no hue of its own: it borrows one, so the rings don't swing through other colours on the way.
+  const hued = ring.find((s) => s[1] > 0.04);
+  ring.forEach((s) => {
+    if (s[1] <= 0.04 && hued) s[0] = hued[0];
+  });
+  for (let i = 1; i < 3; i++) ring[i][0] = ring[i - 1][0] + ((((ring[i][0] - ring[i - 1][0]) % 1) + 1.5) % 1) - 0.5;
+  const surface = kitGl(c.surface);
+  const shine = kitGl(c.light);
 
   let simW = 0;
   let simH = 0;
@@ -302,6 +353,11 @@ function liquidCrystal(kit: Kit): KitApi {
     gl.uniform1f(show.u("uTime"), t);
     gl.uniform2f(show.u("uLight"), light.x, light.y);
     gl.uniform1f(show.u("uLightOn"), light.on);
+    gl.uniform3f(show.u("uSurface"), ...surface);
+    gl.uniform3f(show.u("uLightCol"), ...shine);
+    gl.uniform3f(show.u("uRingH"), ring[0][0], ring[1][0], ring[2][0]);
+    gl.uniform3f(show.u("uRingS"), ring[0][1], ring[1][1], ring[2][1]);
+    gl.uniform3f(show.u("uRingV"), ring[0][2], ring[1][2], ring[2][2]);
     show.draw();
   }
 

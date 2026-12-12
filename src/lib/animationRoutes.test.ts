@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { animationIdFromPath, animationsPath, isOldGalleryPath } from "@/lib/animationRoutes";
+import { animationIdFromPath, animationsPath, isOldGalleryPath, kitIdFromPath, kitPath } from "@/lib/animationRoutes";
 
 describe("animation routes", () => {
   it("reads the animation from its path, with or without a trailing slash or base path", () => {
@@ -29,5 +29,15 @@ describe("animation routes", () => {
     expect(isOldGalleryPath("/kinetixUI/animations")).toBe(true);
     expect(isOldGalleryPath("/components/")).toBe(false);
     expect(isOldGalleryPath("/animations/liquid-chrome/")).toBe(false);
+  });
+
+  it("reads an interactive component from its page's path, and builds that path", () => {
+    expect(kitIdFromPath("/components/gold-foil-ticket/")).toBe("gold-foil-ticket");
+    expect(kitIdFromPath("/kinetixUI/components/tide-clock")).toBe("tide-clock");
+    expect(kitIdFromPath("/components/")).toBeNull();
+    expect(kitIdFromPath("/components/liquid-chrome/")).toBeNull();
+    expect(kitIdFromPath("/animations/gold-foil-ticket/")).toBeNull();
+    expect(kitPath("holo-coupon", "/components/")).toBe("/components/holo-coupon/");
+    expect(kitPath("holo-coupon", "/kinetixUI/animations/liquid-chrome/")).toBe("/kinetixUI/components/holo-coupon/");
   });
 });

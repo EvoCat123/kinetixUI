@@ -7,20 +7,38 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitSmooth, type Kit, type KitApi, type KitViewGL } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitGl, kitHex, kitMix, kitMount, kitRgb, kitShade, kitSmooth, type Kit, type KitApi, type KitViewGL } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const duneNightColors = {
+  /** The room behind the phone. */
+  backdrop: "#110f19",
+  /** The night sky, high up; the shadowed sides of the dunes take it too. */
+  sky: "#0c0f26",
+  /** The glow low in the sky, which also hazes the far dunes and tints the moon's halo. */
+  horizon: "#302d55",
+  /** The moonlit sand. */
+  sand: "#c4ab9c",
+};
+export type DuneNightColors = typeof duneNightColors;
 
 export interface DuneNightProps {
+  /** Change any of its colours; the rest keep their defaults (see duneNightColors). */
+  colors?: Partial<DuneNightColors>;
   className?: string;
   style?: CSSProperties;
 }
 
-export function DuneNight({ className, style }: DuneNightProps) {
+export function DuneNight({ colors, className, style }: DuneNightProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...duneNightColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => duneNight(kit));
-  }, []);
+    const c = JSON.parse(palette) as DuneNightColors;
+    return kitMount(el, (kit) => duneNight(kit, c));
+  }, [palette]);
   return (
     <div
       ref={ref}
@@ -44,12 +62,12 @@ const FONTS = "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@
 const CSS = `
 .dune-night-stage, .dune-night-stage *, .dune-night-stage *::before, .dune-night-stage *::after { box-sizing: border-box; }
 .dune-night-stage { position: absolute; inset: 0; cursor: grab; -webkit-font-smoothing: antialiased;
-  background: radial-gradient(120% 90% at 50% 18%, #1c1930 0%, #110f19 55%, #0a090e 100%); }
+  background: radial-gradient(120% 90% at 50% 18%, var(--dn-hi) 0%, var(--dn-bg) 55%, var(--dn-lo) 100%); }
 .dune-night-stage.dune-night-dragging { cursor: grabbing; }
 .dune-night-scene { position: absolute; inset: 0; display: grid; place-items: center; }
 .dune-night-halo { position: absolute; left: 50%; top: 47%; width: calc(var(--pw) * 2.4); height: calc(var(--ph) * 1.05);
   transform: translate(-50%, -50%); pointer-events: none; filter: blur(14px);
-  background: radial-gradient(closest-side, rgba(122, 128, 232, 0.22), rgba(122, 128, 232, 0.07) 55%, transparent); }
+  background: radial-gradient(closest-side, rgba(var(--dn-halo), 0.22), rgba(var(--dn-halo), 0.07) 55%, transparent); }
 .dune-night-floor { position: absolute; left: 50%; top: calc(50% + var(--ph) / 2 - 6px); width: calc(var(--pw) * 1.05); height: 22px;
   transform: translateX(-50%); pointer-events: none; filter: blur(6px);
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.65), transparent); }
@@ -126,7 +144,7 @@ const FRAG_DUNES =
   `
 uniform float uMoonX;
 uniform sampler2D uClock;
-const vec3 HAZE = vec3(0.150, 0.142, 0.285);
+uniform vec3 uSky, uHor, uSand, uHalo;
 
 const float XP = 0.62;
 float frontS(float x){
@@ -150,12 +168,12 @@ float backS(float x, float base, float amp, float freq, float off){
 
 vec3 skyCol(vec2 p, vec2 uv, vec2 mp, float aspect, float px){
   float y = uv.y;
-  vec3 zen = vec3(0.014, 0.020, 0.060);
-  vec3 mid = vec3(0.046, 0.058, 0.150);
-  vec3 hor = vec3(0.190, 0.176, 0.335);
+  vec3 zen = uSky * 0.35;
+  vec3 mid = uSky;
+  vec3 hor = uHor;
   vec3 c = mix(hor, mid, smoothstep(0.42, 0.68, y));
   c = mix(c, zen, smoothstep(0.64, 1.0, y));
-  c += vec3(0.10, 0.085, 0.15) * exp(-abs(p.x - mp.x) * 2.5) * (1.0 - smoothstep(0.40, 0.70, y));
+  c += uHor * 0.5 * exp(-abs(p.x - mp.x) * 2.5) * (1.0 - smoothstep(0.40, 0.70, y));
   // milky band
   vec2 a = vec2(-0.05, 0.50); vec2 b = vec2(aspect + 0.05, 1.06);
   vec2 ba = b - a;
@@ -164,7 +182,7 @@ vec3 skyCol(vec2 p, vec2 uv, vec2 mp, float aspect, float px){
   float band = exp(-dl * dl / 0.0045);
   float dust = fbm5(p * 9.0 + 2.0);
   float lanes = smoothstep(0.50, 0.72, fbm3(p * 16.0 - 5.0));
-  c += vec3(0.22, 0.20, 0.36) * band * (0.30 + 0.70 * dust) * (1.0 - 0.7 * lanes) * 0.62;
+  c += uHor * 1.1 * band * (0.30 + 0.70 * dust) * (1.0 - 0.7 * lanes) * 0.62;
   // stars turning slowly around a pole above the screen
   vec2 pole = vec2(aspect * 0.2, 1.4);
   float ang = uTime * 0.008;
@@ -176,7 +194,7 @@ vec3 skyCol(vec2 p, vec2 uv, vec2 mp, float aspect, float px){
   c += sc * st * smoothstep(0.50, 0.70, y);
   // moon
   float dm = length(p - mp);
-  c += vec3(0.50, 0.53, 0.76) * (exp(-dm * 6.0) * 0.20 + exp(-dm * 22.0) * 0.32);
+  c += uHalo * (exp(-dm * 6.0) * 0.20 + exp(-dm * 22.0) * 0.32);
   float r = 0.021;
   float disk = 1.0 - smoothstep(r - px * 1.2, r + px * 1.2, dm);
   vec2 lp = (p - mp) / r;
@@ -190,10 +208,10 @@ vec3 sandShade(vec2 p, float y, float s, float slope, vec3 L, float rip, float g
   vec3 n = normalize(vec3(-clamp(slope, -5.0, 5.0) * 0.42, 0.30 + 0.45 * exp(-d * 30.0), 1.0));
   float dif = clamp(dot(n, L), 0.0, 1.0);
   dif = smoothstep(0.06, 0.92, dif);
-  vec3 lit = vec3(0.77, 0.67, 0.61);
-  vec3 shd = vec3(0.058, 0.062, 0.148);
+  vec3 lit = uSand;
+  vec3 shd = mix(uSky, uHor, 0.06); // the shadow side is lit by the sky
   vec3 c = mix(shd, lit, dif);
-  c += vec3(0.016, 0.022, 0.055);
+  c += uSky * 0.36;
   if (rip > 0.001) {
     // wind ripples run along the slope's contours, finer near the crest, broken up by noise
     float fq = mix(720.0, 380.0, clamp(d * 1.6, 0.0, 1.0));
@@ -224,8 +242,8 @@ vec3 backLayer(vec3 col, vec2 uv, vec2 p, float px, float aspect, vec3 L, float 
   float xs = uv.x + 0.38 * d;
   float sl2 = (backS(xs + e, base, amp, freq, off) - backS(xs - e, base, amp, freq, off)) / (2.0 * e);
   vec3 c = sandShade(p, uv.y, s, sl2 / aspect, L, 0.0, 0.0);
-  c += vec3(0.30, 0.28, 0.40) * exp(-dist * 0.8) * 0.18;
-  c = mix(c, HAZE, haze);
+  c += mix(uHor, vec3(1.0), 0.15) * exp(-dist * 0.8) * 0.18;
+  c = mix(c, uHor * 0.8, haze);
   return mix(col, c, cov);
 }
 
@@ -266,8 +284,8 @@ void main(){
     // the lit face falls off away from the ridge; the shadow face picks up bounce light lower down
     c *= mix(1.0, mix(0.70, 1.0, exp(-max(ds, 0.0) * 4.0)), windward);
     c *= mix(1.0, mix(0.80, 1.0, exp(-max(-ds, 0.0) * 3.0)), 1.0 - windward);
-    c += vec3(0.030, 0.026, 0.055) * smoothstep(0.0, 0.35, -ds) * (1.0 - windward);
-    c += vec3(0.62, 0.58, 0.70) * exp(-dist * 0.7) * 0.22;
+    c += uHor * 0.16 * smoothstep(0.0, 0.35, -ds) * (1.0 - windward);
+    c += mix(uSand, uHalo, 0.5) * exp(-dist * 0.7) * 0.22;
     c *= mix(0.58, 1.0, smoothstep(0.0, 0.34, uv.y));
     col = mix(col, c, cov);
   }
@@ -281,7 +299,7 @@ void main(){
     float plume = exp(-dy * dy) * smoothstep(-0.08, 0.0, sx) * (1.0 - smoothstep(0.04, 0.40, sx));
     float n = fbm5(vec2(p.x * 16.0 - uTime * 1.05, p.y * 38.0 + uTime * 0.18));
     plume *= smoothstep(0.38, 0.82, n);
-    col += vec3(0.70, 0.66, 0.72) * plume * 0.30;
+    col += mix(mix(uSand, uHalo, 0.5), vec3(1.0), 0.15) * plume * 0.30;
   }
 
   vec2 vq = uv - 0.5;
@@ -306,11 +324,22 @@ const CLOCK_FONT = "Inter, system-ui, sans-serif";
 
 const clockTime = (now: Date) => `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, "0")}`;
 
-function duneNight(kit: Kit): KitApi {
+function duneNight(kit: Kit, colors: DuneNightColors): KitApi {
   kit.css("dune-night-fonts", FONTS);
   kit.css("dune-night", CSS);
 
+  // The moon's halo and the glow the screen throws round the phone: the horizon's hue, brightened.
+  const [hr, hg, hb] = kitRgb(colors.horizon);
+  const hm = Math.max(hr, hg, hb, 1);
+  const tone = (v: number) => kitHex((hr / hm) * v, (hg / hm) * v, (hb / hm) * v);
+  const halo = kitMix(tone(194), "#c2c2c2", 0.28);
+
   const root = kit.el("div", "dune-night-stage");
+  // The colours in the stylesheet are set here, on this phone's own stage (the stylesheet is shared).
+  root.style.setProperty("--dn-hi", kitMix(colors.backdrop, colors.horizon, 0.35));
+  root.style.setProperty("--dn-bg", colors.backdrop);
+  root.style.setProperty("--dn-lo", kitShade(colors.backdrop, -0.42));
+  root.style.setProperty("--dn-halo", kitRgb(tone(232)).join(", "));
   const scene = kit.el("div", "dune-night-scene", root);
   scene.innerHTML = `
     <div class="dune-night-halo"></div>
@@ -363,6 +392,10 @@ function duneNight(kit: Kit): KitApi {
   }
   const gl = view.gl;
   const prog = kit.quad(gl, FRAG_DUNES);
+  const sky = kitGl(colors.sky);
+  const hor = kitGl(colors.horizon);
+  const sand = kitGl(colors.sand);
+  const haloGl = kitGl(halo);
 
   // The clock and date are drawn into a texture so the front dune can cover part of the digits.
   const tex = gl.createTexture();
@@ -401,7 +434,7 @@ function duneNight(kit: Kit): KitApi {
     }
     const capH = (fs * 0.727) / H;
     const base = PEAK_Y - capH * 0.34; // the dune crest covers about a third of the digits
-    c.shadowColor = "rgba(8, 8, 36, 0.28)";
+    c.shadowColor = kitAlpha(kitShade(colors.sky, -0.3), 0.28);
     c.shadowBlur = fs * 0.08;
     c.fillStyle = "rgba(246, 243, 255, 0.95)";
     c.fillText(timeStr, W / 2, H * (1 - base));
@@ -474,6 +507,10 @@ function duneNight(kit: Kit): KitApi {
       gl.uniform2f(prog.u("uRes"), view.canvas.width, view.canvas.height);
       gl.uniform1f(prog.u("uTime"), t);
       gl.uniform1f(prog.u("uMoonX"), moonX);
+      gl.uniform3f(prog.u("uSky"), ...sky);
+      gl.uniform3f(prog.u("uHor"), ...hor);
+      gl.uniform3f(prog.u("uSand"), ...sand);
+      gl.uniform3f(prog.u("uHalo"), ...haloGl);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.uniform1i(prog.u("uClock"), 0);

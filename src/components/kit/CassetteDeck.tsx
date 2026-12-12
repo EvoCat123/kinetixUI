@@ -7,24 +7,44 @@
  */
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { kitClamp, kitMount, kitRand, kitSmooth, type Kit, type KitApi, type KitView2D } from "@/lib/kitRuntime";
+import { kitAlpha, kitClamp, kitHex, kitMix, kitMount, kitRand, kitRgb, kitShade, kitSmooth, type Kit, type KitApi, type KitView2D } from "@/lib/kitRuntime";
+
+/** The colours it draws with. Pass any of them in `colors` to change them. */
+export const cassetteDeckColors = {
+  /** The dark room behind the deck. */
+  backdrop: "#221d29",
+  /** The deck's brushed-metal front. */
+  body: "#dcdee2",
+  /** The cassette's paper label. */
+  label: "#f6f0df",
+  /** The handwritten title on the label. */
+  ink: "#1d3c8f",
+  /** The tape wound on the reels. */
+  tape: "#4a2f1f",
+};
+export type CassetteDeckColors = typeof cassetteDeckColors;
 
 export interface CassetteDeckProps {
   /** The handwritten title on the cassette label. */
   label?: string;
+  /** Change any of its colours; the rest keep their defaults (see cassetteDeckColors). */
+  colors?: Partial<CassetteDeckColors>;
   /** Class name for the wrapper, which fills its parent. */
   className?: string;
   /** Inline styles for the wrapper. */
   style?: CSSProperties;
 }
 
-export function CassetteDeck({ label = "Summer mix '86", className, style }: CassetteDeckProps) {
+export function CassetteDeck({ label = "Summer mix '86", colors, className, style }: CassetteDeckProps) {
   const ref = useRef<HTMLDivElement>(null);
+  // As a string, so a new object with the same colours doesn't start it over.
+  const palette = JSON.stringify({ ...cassetteDeckColors, ...colors });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    return kitMount(el, (kit) => cassetteDeck(kit, { label }));
-  }, [label]);
+    const c = JSON.parse(palette) as CassetteDeckColors;
+    return kitMount(el, (kit) => cassetteDeck(kit, { label, colors: c }));
+  }, [label, palette]);
   return (
     <div
       ref={ref}
@@ -861,6 +881,15 @@ function cached(view: KitView2D, epoch: () => number, draw: (cc: Ctx) => void) {
     c.restore();
   };
 }
+/** A colour with its red, green and blue scaled by k: above 1 is brighter and keeps the hue. */
+function scaled(hex: string, k: number): string {
+  const [r, g, b] = kitRgb(hex);
+  return kitHex(r * k, g * k, b * k);
+}
+/** White with some of a colour's hue in it (t = 1 is plain white), for light catching that colour. */
+function tintedWhite(hex: string, t: number): string {
+  return kitMix(scaled(hex, 255 / Math.max(1, ...kitRgb(hex))), "#ffffff", t);
+}
 /** Brushed metal: a gradient with fine horizontal streaks. */
 function brushed(wPx: number, hPx: number, top: string, bottom: string, seed: number, strength = 0.07) {
   const cv = document.createElement("canvas");
@@ -941,8 +970,9 @@ interface Key {
   d: number;
 }
 
-function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
+function cassetteDeck(kit: Kit, opts: { label: string; colors: CassetteDeckColors }): KitApi {
   const stage = kit.stage;
+  const pal = opts.colors;
   kit.css("font-cassette-deck", "@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');");
   let fontEpoch = 0;
   onFontsLoaded(
@@ -998,12 +1028,19 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     const r = kitRand(7);
     return Array.from({ length: 26 }, (): Pt => [r(), r() * 0.09]);
   })();
+  // The tape's shades: dark at the hub, lighter at the edge, and the light catching its edges.
+  const tapeCore = kitShade(pal.tape, -0.51);
+  const tapeEdge = scaled(pal.tape, 1.26);
+  const tapePath = scaled(pal.tape, 1.23);
+  const tapeClip = kitShade(pal.tape, -0.2);
+  const tapeLight = tintedWhite(pal.tape, 0.6);
+  const ringStyles = RINGS.map(([, a]) => kitAlpha(tapeLight, a));
 
   const rawCount = () => reelAngles(T.p, RH, RMAX, L).at * 2;
 
   const back = cached(view, () => fontEpoch, (cc) => {
     fit.update(view);
-    stageBg(cc, view, ["#221d29", "#0d0b10"]);
+    stageBg(cc, view, [pal.backdrop, kitShade(pal.backdrop, -0.62)]);
     fit.apply(cc, view);
     const K = fit.k;
     // deck shadow + body
@@ -1012,13 +1049,13 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     cc.shadowBlur = 46 * K;
     cc.shadowOffsetY = 22 * K;
     rr(cc, 24, 40, 552, 380, 18);
-    cc.fillStyle = "#9a9ca3";
+    cc.fillStyle = kitShade(pal.body, -0.3);
     cc.fill();
     cc.restore();
     cc.save();
     rr(cc, 24, 40, 552, 380, 18);
     cc.clip();
-    cc.drawImage(brushed(552 * K, 380 * K, "#dcdee2", "#b3b6bd", 11), 24, 40, 552, 380);
+    cc.drawImage(brushed(552 * K, 380 * K, pal.body, kitShade(pal.body, -0.185), 11), 24, 40, 552, 380);
     const lg = cc.createLinearGradient(0, 40, 0, 420);
     lg.addColorStop(0, "rgba(255,255,255,0.28)");
     lg.addColorStop(0.35, "rgba(255,255,255,0.0)");
@@ -1047,8 +1084,8 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     cc.save();
     rr(cc, 40, 92, 324, 212, 12);
     const rg = cc.createLinearGradient(0, 92, 0, 304);
-    rg.addColorStop(0, "#7d8087");
-    rg.addColorStop(1, "#eef0f3");
+    rg.addColorStop(0, kitShade(pal.body, -0.43));
+    rg.addColorStop(1, kitShade(pal.body, 0.45));
     cc.fillStyle = rg;
     cc.fill();
     rr(cc, 44, 96, 316, 204, 10);
@@ -1059,8 +1096,8 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     // key well
     rr(cc, 40, 310, 324, 96, 10);
     const kg = cc.createLinearGradient(0, 310, 0, 406);
-    kg.addColorStop(0, "#6f727a");
-    kg.addColorStop(1, "#dfe1e5");
+    kg.addColorStop(0, kitShade(pal.body, -0.5));
+    kg.addColorStop(1, kitShade(pal.body, 0.05));
     cc.fillStyle = kg;
     cc.fill();
     rr(cc, 44, 314, 316, 88, 8);
@@ -1157,7 +1194,7 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     cc.save();
     rr(cc, 44, 96, 316, 204, 10);
     cc.clip();
-    cc.fillStyle = "rgba(30,24,40,0.22)";
+    cc.fillStyle = kitAlpha(kitShade(pal.backdrop, -0.12), 0.22);
     cc.fillRect(44, 96, 316, 204);
     const g = cc.createLinearGradient(44, 96, 250, 300);
     g.addColorStop(0, "rgba(255,255,255,0.16)");
@@ -1196,7 +1233,7 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     c.fillStyle = g;
     c.fill();
     // two clip notches on the rim make the turning easy to see
-    c.fillStyle = "#3b2618";
+    c.fillStyle = tapeClip;
     [0, Math.PI].forEach((a) => {
       c.save();
       c.rotate(a);
@@ -1220,15 +1257,15 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     if (r <= RH + 0.5) return;
     circle(c, cx, cy, r);
     const g = c.createRadialGradient(cx, cy, RH, cx, cy, r);
-    g.addColorStop(0, "#24160f");
-    g.addColorStop(0.85, "#4a2f1f");
-    g.addColorStop(1, "#5d3c27");
+    g.addColorStop(0, tapeCore);
+    g.addColorStop(0.85, pal.tape);
+    g.addColorStop(1, tapeEdge);
     c.fillStyle = g;
     c.fill();
     c.lineWidth = 0.7;
-    RINGS.forEach(([f, a]) => {
+    RINGS.forEach(([f], i) => {
       circle(c, cx, cy, RH + (r - RH) * f);
-      c.strokeStyle = `rgba(255,220,190,${a})`;
+      c.strokeStyle = ringStyles[i];
       c.stroke();
     });
     // a fixed sheen, top left, like light on the tape edges
@@ -1236,8 +1273,8 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     circle(c, cx, cy, r);
     c.clip();
     const sh = c.createRadialGradient(cx - r * 0.45, cy - r * 0.5, 0, cx - r * 0.45, cy - r * 0.5, r * 0.9);
-    sh.addColorStop(0, "rgba(255,226,196,0.22)");
-    sh.addColorStop(1, "rgba(255,226,196,0)");
+    sh.addColorStop(0, kitAlpha(tapeLight, 0.22));
+    sh.addColorStop(1, kitAlpha(tapeLight, 0));
     c.fillStyle = sh;
     c.fillRect(cx - r, cy - r, r * 2, r * 2);
     c.restore();
@@ -1276,7 +1313,7 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     c.lineTo(114, 69);
     c.arc(114, 64, 5, Math.PI / 2, 0, true);
     c.lineTo(tr[0], tr[1]);
-    c.strokeStyle = "#5b3a25";
+    c.strokeStyle = tapePath;
     c.lineWidth = 2.2;
     c.lineJoin = "round";
     c.stroke();
@@ -1298,8 +1335,8 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
       c.rect(-84, -30, 168, 44);
     }
     const lg = c.createLinearGradient(0, -76, 0, 28);
-    lg.addColorStop(0, "#f6f0df");
-    lg.addColorStop(1, "#e6ddc6");
+    lg.addColorStop(0, pal.label);
+    lg.addColorStop(1, kitShade(pal.label, -0.065));
     c.fillStyle = lg;
     c.shadowColor = "rgba(0,0,0,0.25)";
     c.shadowBlur = 3 * fit.k;
@@ -1325,7 +1362,7 @@ function cassetteDeck(kit: Kit, opts: { label: string }): KitApi {
     c.font = "700 25px Caveat, cursive";
     const lw = c.measureText(opts.label).width;
     const size = lw > 140 ? Math.max(11, (25 * 140) / lw) : 25;
-    text(c, opts.label, -82, -59, `700 ${size}px Caveat, cursive`, "#1d3c8f", "left");
+    text(c, opts.label, -82, -59, `700 ${size}px Caveat, cursive`, pal.ink, "left");
     text(c, "C-60", 113, -66, '700 10px "Space Grotesk", Inter, sans-serif', "#2b2d33", "right", 1);
     text(c, "TYPE II · CrO₂", 113, -55, "600 6.5px Inter, sans-serif", "#6b6e76", "right", 0.8);
     text(c, "HIGH BIAS  ·  70µs  ·  STEREO", 0, 22, "600 6.5px Inter, sans-serif", "#80838b", "center", 1);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { kitRuntimeSource } from "@/generated/kitRuntimeSource";
 import { syntaxErrors, typeErrors } from "@/lib/exportTypeCheck";
 import { KIT_DEMOS, KIT_SECTIONS } from "@/lib/kit";
+import { kitColorsName } from "@/lib/kitColors";
 import { buildKitAiPrompt, buildKitComponent, kitRuntimeCode } from "@/lib/kitExport";
 import { KIT_SOURCE_NAMES } from "@/lib/kitSources";
 
@@ -31,10 +32,10 @@ describe("kit sections", () => {
     const files = readdirSync(kitDir).filter((f) => f.endsWith(".tsx"));
     expect(files.sort()).toEqual(KIT_DEMOS.map((d) => `${d.componentName}.tsx`).sort());
     expect([...KIT_SOURCE_NAMES].sort()).toEqual(KIT_DEMOS.map((d) => d.componentName).sort());
-    const pageSrc = readFileSync(new URL("../components/KitGallery.tsx", import.meta.url), "utf8");
-    const cards = [...pageSrc.matchAll(/<KitCard id="([^"]+)">\s*<(\w+) \/>/g)].map((m) => [m[1], m[2]]);
-    // One card each, in the sections' order, so a kind's two components sit side by side.
-    expect(cards).toEqual(KIT_DEMOS.map((d) => [d.id, d.componentName]));
+    const registry = readFileSync(new URL("../components/kitRegistry.ts", import.meta.url), "utf8");
+    const entries = [...registry.matchAll(/"([^"]+)": \{ Component: (\w+), colors: (\w+) \}/g)].map((m) => [m[1], m[2], m[3]]);
+    // One entry each, with its own colours, in the sections' order, so a kind's two components sit side by side.
+    expect(entries).toEqual(KIT_DEMOS.map((d) => [d.id, d.componentName, kitColorsName(d.componentName)]));
   });
 
   it("mark exactly the components that use WebGL, so those run only while on screen", () => {
@@ -60,6 +61,13 @@ describe("buildKitComponent", () => {
       expect(src, d.componentName).toContain(`export function ${d.componentName}(`);
       expect(src, d.componentName).toContain(`export default ${d.componentName};`);
     }
+  });
+
+  it("writes picked colours into the copied file", () => {
+    const fake = `"use client";\nimport { kitMount } from "@/lib/kitRuntime";\nexport const fooColors = {\n  wall: "#111111",\n  ink: "#222222",\n};\n`;
+    const out = buildKitComponent(fake, kitRuntimeSource, { componentName: "Foo", values: { ink: "#abcdef" } });
+    expect(out).toContain('wall: "#111111",');
+    expect(out).toContain('ink: "#abcdef",');
   });
 
   it("keeps a $ in the code as it is", () => {
@@ -99,7 +107,8 @@ describe("buildKitAiPrompt", () => {
     const prompt = buildKitAiPrompt(demo, section, "// the code\n");
     expect(prompt).toContain(`"${demo.name}" component (${section.title})`);
     expect(prompt).toContain(`Create \`${demo.componentName}.tsx\``);
-    expect(prompt).toContain("https://evocat123.github.io/kinetixUI/components/#scratch-card");
+    expect(prompt).toContain(`https://evocat123.github.io/kinetixUI/components/${demo.id}/`);
+    expect(prompt).toContain(kitColorsName(demo.componentName));
     expect(prompt).toContain("```tsx\n// the code\n```");
   });
 
