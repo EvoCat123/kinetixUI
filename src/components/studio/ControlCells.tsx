@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import { formatValue, snapToStep } from "@/lib/animations";
 
 const CELL = "relative h-11 select-none overflow-hidden rounded-xl bg-[#1b1a1f] text-[13px]";
@@ -154,5 +155,40 @@ export function ToggleCell({ label, checked, onChange }: ToggleCellProps) {
         />
       </span>
     </button>
+  );
+}
+
+interface SelectCellProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (value: T) => void;
+}
+
+/** A dropdown drawn like the other cells: the label on the left, the chosen option and a chevron on the right. */
+export function SelectCell<T extends string>({ label, value, options, onChange }: SelectCellProps<T>) {
+  const current = options.find((o) => o.value === value)?.label ?? value;
+  return (
+    <label
+      className={`${CELL} flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 transition-colors hover:bg-[#1f1e24] focus-within:ring-2 focus-within:ring-white/35`}
+    >
+      <span className="truncate text-zinc-400">{label}</span>
+      <span className="flex shrink-0 items-center gap-1.5 text-white">
+        {current}
+        <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+      </span>
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value as T)}
+        className="absolute inset-0 cursor-pointer opacity-0 [color-scheme:dark]"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
