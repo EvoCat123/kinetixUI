@@ -3,6 +3,7 @@
 import { useMemo, type MouseEvent } from "react";
 import Link from "next/link";
 import { KinetixShader } from "@/components/KinetixShader";
+import { Rating } from "@/components/Rating";
 import { isNew, toShaderValues, type AnimationDef, type ShaderConfig } from "@/lib/animations";
 import { stillValues, useHoverPlay } from "@/lib/hoverPlay";
 
@@ -77,7 +78,10 @@ function AnimationCard({
         )}
       </div>
       <div className="px-2.5 pb-3 pt-4">
-        <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-white">{anim.name}</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="min-w-0 truncate text-[18px] font-semibold tracking-[-0.01em] text-white">{anim.name}</h3>
+          <Rating id={anim.id} />
+        </div>
         <p className="mt-1.5 text-[12px] font-medium uppercase tracking-[0.14em] text-zinc-400 transition-colors group-hover:text-zinc-300">
           {anim.category}
         </p>

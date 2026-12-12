@@ -5,7 +5,7 @@ export interface KitDemo {
   /** The React component's name, and its file name in src/components/kit/. */
   componentName: string;
   description: string;
-  /** What to do with it, shown under the description. */
+  /** What to do with it. Only the search reads it. */
   hint: string;
   /** Shows a Reset button that starts the component over. */
   resettable: boolean;

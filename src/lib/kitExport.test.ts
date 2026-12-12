@@ -25,22 +25,16 @@ describe("kit sections", () => {
     for (const section of KIT_SECTIONS) expect(section.demos).toHaveLength(2);
   });
 
-  it("have unique ids and component names, each with a file, a copy loader and a card in its section", () => {
+  it("have unique ids and component names, each with a file, a copy loader and a card in the gallery", () => {
     expect(new Set(KIT_DEMOS.map((d) => d.id)).size).toBe(KIT_DEMOS.length);
     expect(new Set(KIT_DEMOS.map((d) => d.componentName)).size).toBe(KIT_DEMOS.length);
     const files = readdirSync(kitDir).filter((f) => f.endsWith(".tsx"));
     expect(files.sort()).toEqual(KIT_DEMOS.map((d) => `${d.componentName}.tsx`).sort());
     expect([...KIT_SOURCE_NAMES].sort()).toEqual(KIT_DEMOS.map((d) => d.componentName).sort());
     const pageSrc = readFileSync(new URL("../components/KitGallery.tsx", import.meta.url), "utf8");
-    for (const section of KIT_SECTIONS) {
-      const start = pageSrc.indexOf(`<ComponentSection id="${section.id}">`);
-      expect(start, `the gallery has a ${section.id} section`).toBeGreaterThan(-1);
-      const body = pageSrc.slice(start, pageSrc.indexOf("</ComponentSection>", start));
-      for (const d of section.demos) {
-        expect(body, `${section.id} shows ${d.id}`).toContain(`<KitCard id="${d.id}">`);
-        expect(body, `${section.id} renders ${d.componentName}`).toContain(`<${d.componentName} />`);
-      }
-    }
+    const cards = [...pageSrc.matchAll(/<KitCard id="([^"]+)">\s*<(\w+) \/>/g)].map((m) => [m[1], m[2]]);
+    // One card each, in the sections' order, so a kind's two components sit side by side.
+    expect(cards).toEqual(KIT_DEMOS.map((d) => [d.id, d.componentName]));
   });
 
   it("mark exactly the components that use WebGL, so those run only while on screen", () => {
