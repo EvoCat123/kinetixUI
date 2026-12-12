@@ -11,6 +11,7 @@ import { DEFAULT_HOME_ACCENT } from "@/lib/homeAccent";
 import { HOME_SCENES } from "@/lib/homeScenes";
 import { KIT_DEMOS } from "@/lib/kit";
 import { WinterLayer } from "@/components/WinterLayer";
+import { InstallGuide, WhatsInside } from "@/components/HomeSections";
 
 /** Every animation and interactive component on the Components page. */
 const LIVE_PIECES = ANIMATIONS.length + KIT_DEMOS.length;
@@ -67,6 +68,12 @@ export default function HomePage() {
               Explore {LIVE_PIECES} Live Pieces
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
+            <a
+              href="#install"
+              className="pointer-events-auto mt-4 block text-[14px] font-medium text-white/80 underline decoration-white/30 underline-offset-4 [text-shadow:0_1px_12px_rgba(0,0,0,0.6)] transition-colors hover:text-white hover:decoration-white"
+            >
+              How to install
+            </a>
           </motion.div>
         </div>
 
@@ -114,6 +121,9 @@ export default function HomePage() {
           </div>
         </motion.div>
       </section>
+
+      <WhatsInside />
+      <InstallGuide />
 
       <WinterLayer />
     </div>
