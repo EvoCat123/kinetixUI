@@ -6,6 +6,7 @@ const JOBS = [
   { from: "../src/components/GradientWaves.tsx", to: "gradientWavesSource.ts", name: "gradientWavesSource" },
   { from: "../src/lib/shaderRuntime.ts", to: "shaderRuntimeSource.ts", name: "shaderRuntimeSource" },
   { from: "../src/lib/kitRuntime.ts", to: "kitRuntimeSource.ts", name: "kitRuntimeSource" },
+  { from: "../src/lib/lab/bgRuntime.ts", to: "bgRuntimeSource.ts", name: "bgRuntimeSource" },
 ];
 
 // Every component on the kit pages (PolaroidDevelop, HeatTouch…): src/components/kit/<Name>.tsx → src/generated/kit/<Name>.ts
