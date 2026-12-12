@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ChevronRight, Volume2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
 import { Rating } from "@/components/Rating";
 import { isPlainClick } from "@/components/studio/AnimationGallery";
@@ -90,7 +90,6 @@ function KitCard({
         <div className="flex items-center justify-between gap-3">
           <h3 className="flex min-w-0 items-center gap-2 text-[18px] font-semibold tracking-[-0.01em] text-white">
             <span className="truncate">{demo.name}</span>
-            {demo.sound && <Volume2 className="h-4 w-4 shrink-0 text-zinc-500" aria-label="Plays sound" />}
             <span className="flex shrink-0 items-center text-[12.5px] font-medium tracking-normal text-zinc-500 opacity-0 transition-[opacity,transform] duration-200 group-hover:translate-x-0 group-hover:opacity-100 -translate-x-1 group-focus-within:opacity-100 max-sm:hidden">
               Open
               <ChevronRight className="h-3.5 w-3.5" aria-hidden />

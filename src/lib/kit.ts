@@ -7,8 +7,6 @@ export interface KitDemo {
   description: string;
   /** What to do with it. Only the search reads it. */
   hint: string;
-  /** It plays sound once someone presses play. */
-  sound?: boolean;
   /**
    * It draws with WebGL. Browsers allow only about 16 WebGL canvases on a page, and the gallery's animations use
    * most of them, so these run only while on screen.
@@ -20,7 +18,6 @@ export interface KitDemo {
 export type KitSectionId =
   | "polaroid-develop"
   | "shutter-card"
-  | "tape-deck"
   | "heat-touch"
   | "magnet-board";
 
@@ -81,31 +78,6 @@ export const KIT_SECTIONS: KitSection[] = [
         description:
           "Window slats that tilt open from top to bottom in a wave, laying stripes of sunlight across the card behind them.",
         hint: "Hover to open; move up and down to tilt them.",
-      },
-    ],
-  },
-  {
-    id: "tape-deck",
-    title: "TapeDeck",
-    kind: "Tape deck",
-    blurb: "A music player you can feel the mechanics of. Both play a short built-in tune.",
-    demos: [
-      {
-        id: "cassette-deck",
-        name: "Cassette Deck",
-        componentName: "CassetteDeck",
-        description:
-          "A cassette in a clear deck. The reels turn and the tape moves from one spool to the other as the song plays; the keys press down; the meters bounce to the real sound.",
-        hint: "Press play (has sound), then fast-forward or rewind.",
-        sound: true,
-      },
-      {
-        id: "reel-to-reel",
-        name: "Reel to Reel",
-        componentName: "ReelToReel",
-        description: "An open-reel recorder: two big reels, tape running over the heads, needle meters swinging with the music.",
-        hint: "Click play (has sound); drag a reel to scrub.",
-        sound: true,
       },
     ],
   },

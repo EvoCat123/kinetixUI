@@ -7,8 +7,6 @@ const SOURCES: Record<string, () => Promise<{ source: string }>> = {
   DarkroomTray: () => import("@/generated/kit/DarkroomTray"),
   ApertureIris: () => import("@/generated/kit/ApertureIris"),
   LouvreBlinds: () => import("@/generated/kit/LouvreBlinds"),
-  CassetteDeck: () => import("@/generated/kit/CassetteDeck"),
-  ReelToReel: () => import("@/generated/kit/ReelToReel"),
   ThermalCamera: () => import("@/generated/kit/ThermalCamera"),
   LiquidCrystal: () => import("@/generated/kit/LiquidCrystal"),
   FridgePoetry: () => import("@/generated/kit/FridgePoetry"),
