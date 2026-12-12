@@ -19,7 +19,7 @@ export function kitRuntimeCode(runtimeSource: string): string {
 
 /**
  * The component file as it is on the site, with the runtime pasted in where it was imported: React only. With
- * `colors` (from its name, e.g. GoldFoilTicket), those become its defaults, so it looks the way it was set up here.
+ * `colors` (from its name, e.g. DarkroomTray), those become its defaults, so it looks the way it was set up here.
  */
 export function buildKitComponent(
   componentSource: string,

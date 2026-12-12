@@ -18,14 +18,8 @@ export const RATINGS: Record<string, number> = {
   "julia-bloom": 8,
 
   // Interactive
-  "gold-foil-ticket": 10,
-  "holo-coupon": 9,
-  "luggage-scan": 9,
-  "watch-movement": 9,
   "instant-classic": 8,
   "darkroom-tray": 8,
-  "gooey-messenger": 8,
-  "comic-balloons": 8,
   "aperture-iris": 9,
   "louvre-blinds": 7,
   "cassette-deck": 9,
@@ -34,6 +28,4 @@ export const RATINGS: Record<string, number> = {
   "liquid-crystal": 8,
   "fridge-poetry": 8,
   "iron-filings": 9,
-  "dune-night": 8,
-  "tide-clock": 8,
 };

@@ -1,5 +1,5 @@
 /**
- * The small runtime every kinetixUI component kit (ScratchCard, XRayLens, PolaroidDevelop…) shares.
+ * The small runtime every kinetixUI component kit (PolaroidDevelop, TapeDeck, MagnetBoard…) shares.
  *
  * Everything between the kinetix:kit markers is pasted, as-is, into each copied component by src/lib/kitExport.ts,
  * so the live page and the copied file run the same code. It has no React in it: a component calls `kitMount` from

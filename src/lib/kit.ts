@@ -16,77 +16,24 @@ export interface KitDemo {
   webgl?: boolean;
 }
 
-/** A kind of component: a section of the Components gallery, with an anchor of its id (/components/#scratch-card). */
+/** A kind of component: a section of the Components gallery, with an anchor of its id (/components/#polaroid-develop). */
 export type KitSectionId =
-  | "scratch-card"
-  | "x-ray-lens"
   | "polaroid-develop"
-  | "bubble-chat"
   | "shutter-card"
   | "tape-deck"
   | "heat-touch"
-  | "magnet-board"
-  | "wallpapers";
+  | "magnet-board";
 
 export interface KitSection {
   id: KitSectionId;
   title: string;
-  /** The kind in plain words, under each card's name and above a component's title ("Scratch card"). */
+  /** The kind in plain words, under each card's name and above a component's title ("Instant photo"). */
   kind: string;
   blurb: string;
   demos: [KitDemo, KitDemo];
 }
 
 export const KIT_SECTIONS: KitSection[] = [
-  {
-    id: "scratch-card",
-    title: "ScratchCard",
-    kind: "Scratch card",
-    blurb: "Drag to scratch off a coating and reveal what's underneath.",
-    demos: [
-      {
-        id: "gold-foil-ticket",
-        name: "Gold Foil Ticket",
-        componentName: "GoldFoilTicket",
-        description:
-          "A prize ticket under metallic gold foil that catches the light as you move. Scratching flakes the foil off in gold dust; uncover enough and the rest falls away with confetti.",
-        hint: "Drag across the foil.",
-      },
-      {
-        id: "holo-coupon",
-        name: "Holo Coupon",
-        componentName: "HoloCoupon",
-        description:
-          "A coupon behind a holographic sticker whose rainbow shifts as the pointer moves. Scratch it to reveal a discount code, then click the code to copy it.",
-        hint: "Drag to scratch, then click the code.",
-        webgl: true,
-      },
-    ],
-  },
-  {
-    id: "x-ray-lens",
-    title: "XRayLens",
-    kind: "X-ray lens",
-    blurb: "A lens that follows the pointer and shows the hidden layer underneath.",
-    demos: [
-      {
-        id: "luggage-scan",
-        name: "Luggage Scan",
-        componentName: "LuggageScan",
-        description:
-          "A suitcase rolling along an airport belt. The lens shows what's packed inside in scanner colours: orange for organic, green for mixed, blue for metal.",
-        hint: "Move the pointer over the suitcase.",
-      },
-      {
-        id: "watch-movement",
-        name: "Watch Movement",
-        componentName: "WatchMovement",
-        description:
-          "A clean watch face. Under the lens is the blueprint of the movement, every gear turning in time with the second hand.",
-        hint: "Move over the watch; click to make the lens bigger.",
-      },
-    ],
-  },
   {
     id: "polaroid-develop",
     title: "PolaroidDevelop",
@@ -110,30 +57,6 @@ export const KIT_SECTIONS: KitSection[] = [
           "A black-and-white print in a developer tray under a red safelight. The picture rises out of white paper while the liquid rocks.",
         hint: "Click the tray to rock it.",
         webgl: true,
-      },
-    ],
-  },
-  {
-    id: "bubble-chat",
-    title: "BubbleChat",
-    kind: "Chat",
-    blurb: "Chat bubbles with character.",
-    demos: [
-      {
-        id: "gooey-messenger",
-        name: "Gooey Messenger",
-        componentName: "GooeyMessenger",
-        description:
-          "A chat where the typing dots melt together into each new message, and bubbles squash a little as they land.",
-        hint: "Type a message and press Enter.",
-      },
-      {
-        id: "comic-balloons",
-        name: "Comic Balloons",
-        componentName: "ComicBalloons",
-        description:
-          "Speech balloons pop onto a halftone comic panel, the words lettered in as they're said. Shouts get a jagged balloon and a shake.",
-        hint: "Click the panel for the next line.",
       },
     ],
   },
@@ -233,31 +156,6 @@ export const KIT_SECTIONS: KitSection[] = [
         description:
           "Thousands of iron filings line up along the field of two bar magnets. Move a magnet and the pattern follows it.",
         hint: "Drag a magnet; double-click one to flip it.",
-      },
-    ],
-  },
-  {
-    id: "wallpapers",
-    title: "Wallpapers",
-    kind: "Wallpaper",
-    blurb: "Live wallpapers for phone and desktop.",
-    demos: [
-      {
-        id: "dune-night",
-        name: "Dune Night",
-        componentName: "DuneNight",
-        description:
-          "A live lock screen: moonlit dunes under slowly turning stars, with the clock tucked behind the crest of the dune.",
-        hint: "Drag sideways to move the moon.",
-        webgl: true,
-      },
-      {
-        id: "tide-clock",
-        name: "Tide Clock",
-        componentName: "TideClock",
-        description: "A desktop wallpaper that follows the time of day over the sea: dawn, noon, sunset, then stars.",
-        hint: "Drag the time slider, or leave it on your own clock.",
-        webgl: true,
       },
     ],
   },

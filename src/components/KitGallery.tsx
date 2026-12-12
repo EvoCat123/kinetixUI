@@ -21,7 +21,7 @@ interface KitGalleryProps {
 
 /**
  * The interactive components in the Components gallery: one grid of cards, carrying on from the animations above it. Old links to
- * a kind of component (/components/#scratch-card, which the copied files carry) land on that kind's first card.
+ * a kind of component (/components/#polaroid-develop, which the copied files carry) land on that kind's first card.
  */
 export function KitGallery({ visible, looks, onOpen }: KitGalleryProps) {
   return (
@@ -67,7 +67,7 @@ function KitCard({
       data-edge-nearest=""
       className={`group relative scroll-mt-6 rounded-[22px] ${shown ? "block" : "hidden"} border border-[#a78bfa]/[0.1] bg-[#18141d] p-2.5 transition-[border-color,background-color] duration-200 hover:border-[#a78bfa]/[0.16] hover:bg-[#1c1722]`}
     >
-      {/* Where a link to this kind of component lands (/components/#scratch-card), a little above its first card. */}
+      {/* Where a link to this kind of component lands (/components/#polaroid-develop), a little above its first card. */}
       {section.demos[0].id === demo.id && (
         <span id={section.id} aria-hidden className="pointer-events-none absolute -top-6 left-0" />
       )}

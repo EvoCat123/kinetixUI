@@ -23,7 +23,7 @@ export function isOldGalleryPath(pathname: string): boolean {
   return /\/animations\/?$/.test(pathname);
 }
 
-/** Which interactive component a path opens ("/components/gold-foil-ticket/" → "gold-foil-ticket"), or null. */
+/** Which interactive component a path opens ("/components/darkroom-tray/" → "darkroom-tray"), or null. */
 export function kitIdFromPath(pathname: string): string | null {
   const m = pathname.match(/\/components\/([^/?#]+)\/?$/);
   return m && KIT_DEMOS.some((d) => d.id === m[1]) ? m[1] : null;

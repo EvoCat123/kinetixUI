@@ -41,27 +41,19 @@ component that works the moment you paste it.
   - **Copy link**: a URL that reopens your exact look.
   - **Heart**: saved in this browser.
   - Works on phones: stage that stays in view while you tune, touch-friendly sliders and colour picker.
-- **Interactive components**: 18 live React components below the animations, two of each kind, in sections you can
-  link to (`/components/#scratch-card`). The WebGL ones run only while on screen, so the page stays under the
+- **Interactive components**: 10 live React components below the animations, two of each kind, in sections you can
+  link to (`/components/#polaroid-develop`). The WebGL ones run only while on screen, so the page stays under the
   browser's limit on WebGL canvases. Each card has
   **Copy component** (the whole `.tsx` file, React only), **Copy for AI**, and **Reset** where there's something
   to start over.
-  - ScratchCard: **Gold Foil Ticket** (scratch gold foil off a prize ticket; confetti when it's cleared), **Holo
-    Coupon** (holographic sticker over a discount code you can click to copy)
-  - XRayLens: **Luggage Scan** (a suitcase on an airport belt, packed contents in scanner colours under the lens),
-    **Watch Movement** (a watch whose lens shows the blueprint of its gears, turning in time)
   - PolaroidDevelop: **Instant Classic** (click the camera; the photo develops, faster if you shake it),
     **Darkroom Tray** (a print rising out of white paper under a red safelight; click to rock the tray)
-  - BubbleChat: **Gooey Messenger** (typing dots melt into each message; type your own), **Comic Balloons**
-    (balloons pop onto a halftone panel, lettered in as they're said)
   - ShutterCard: **Aperture Iris** (eight blades spiral open; click to take a shot), **Louvre Blinds** (slats
     tilt open in a wave and lay stripes of sunlight over the card)
   - TapeDeck: **Cassette Deck** and **Reel to Reel**, both playing a short built-in tune with real meters
   - HeatTouch: **Thermal Camera** (ironbow heat with a live readout), **Liquid Crystal** (rainbow mood-ring
     prints on a glossy black sheet)
   - MagnetBoard: **Fridge Poetry** (word magnets to drag), **Iron Filings** (filings following two bar magnets)
-  - Wallpapers: **Dune Night** (a live phone lock screen, the clock behind the dune crest), **Tide Clock** (a
-    desktop sea that follows the time of day)
 - **Respects "reduce motion"**: the waves hold still, and colour changes still show.
 
 ## Using the copied code
