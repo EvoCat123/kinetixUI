@@ -279,3 +279,14 @@ input[type="range"].kx-slider::-webkit-slider-thumb:hover {
     opacity: 0.7;
   }
 }
+
+/* The homepage's "more below" arrow bobs gently so the eye catches it. */
+@media (prefers-reduced-motion: no-preference) {
+  .kx-bob {
+    animation: kx-bob 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+}
+@keyframes kx-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(5px); }
+}

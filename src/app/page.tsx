@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { KinetixShader } from "@/components/KinetixShader";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ANIMATIONS } from "@/lib/animations";
@@ -19,6 +19,14 @@ const LIVE_PIECES = ANIMATIONS.length + KIT_DEMOS.length;
 export default function HomePage() {
   const [sceneId, setSceneId] = useState(HOME_SCENES[0].id);
   const scene = HOME_SCENES.find((s) => s.id === sceneId) ?? HOME_SCENES[0];
+  // The "more below" cue goes away once someone starts scrolling, and comes back at the top.
+  const [atTop, setAtTop] = useState(true);
+  useEffect(() => {
+    const onScroll = () => setAtTop(window.scrollY < 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   return (
     <div
@@ -124,6 +132,29 @@ export default function HomePage() {
             })}
           </div>
         </motion.div>
+
+        {/* "More below" cue: a gently bobbing arrow under the scene switcher that scrolls to the showcase. */}
+        <AnimatePresence>
+          {atTop && (
+            <motion.a
+              href="#whats-inside"
+              onClick={(e) => {
+                e.preventDefault();
+                document.getElementById("whats-inside")?.scrollIntoView({ behavior: "smooth" });
+              }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.5, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+              className="group absolute inset-x-0 bottom-[clamp(10px,2vh,22px)] z-30 mx-auto flex w-fit flex-col items-center gap-1.5 text-[13px] font-medium text-white/85 [text-shadow:0_1px_12px_rgba(0,0,0,0.6)] transition-colors hover:text-white"
+            >
+              See what&apos;s inside
+              <span className="kx-bob flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#140A10]/45 backdrop-blur-md transition-colors group-hover:bg-white group-hover:text-black">
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              </span>
+            </motion.a>
+          )}
+        </AnimatePresence>
       </section>
 
       <HomeSections accent={scene.accent} aura={scene.aura} />
