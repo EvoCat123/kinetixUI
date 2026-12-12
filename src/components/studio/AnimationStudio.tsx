@@ -20,7 +20,6 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
-  SwatchBook,
   X,
 } from "lucide-react";
 import { KinetixShader } from "@/components/KinetixShader";
@@ -53,7 +52,7 @@ import { DEFAULT_HOME_ACCENT, onHomeAccentChange, readHomeAccent } from "@/lib/h
 import { stillValues } from "@/lib/hoverPlay";
 import { buildAiPrompt, buildShaderComponent, buildShaderUsage } from "@/lib/shaderExport";
 import { decodeShareState, encodeShareState } from "@/lib/shareState";
-import { THEME_MAP, WAVE_THEMES, type ThemeId } from "@/lib/themes";
+import { type ThemeId } from "@/lib/themes";
 import { useOnScreen } from "@/lib/useOnScreen";
 
 /** The purple-tinted near-black of the sidebars and cards, and the faint purple of their edges. */
@@ -876,17 +875,13 @@ export function AnimationStudio() {
                     <div className="flex items-center justify-between pb-3 pl-0.5">
                       <span className="flex items-center gap-2 text-[12px] font-medium text-zinc-400">
                         <Palette className="h-3.5 w-3.5" />
-                        <span>
-                          Colours <span className="text-zinc-600">·</span>{" "}
-                          <span className="text-zinc-200">{THEME_MAP[cfg.theme].name}</span>
-                          {themeIsCustom && <span className="text-zinc-500"> (edited)</span>}
-                        </span>
+                        Colours
                       </span>
                       <button
                         type="button"
                         onClick={() => applyTheme(cfg.theme)}
                         disabled={!themeIsCustom}
-                        title="Back to the preset's colours"
+                        title="Back to the original colours"
                         className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white disabled:pointer-events-none disabled:opacity-35"
                       >
                         <RotateCcw className="h-3 w-3" />
@@ -896,8 +891,7 @@ export function AnimationStudio() {
 
                     <div
                       aria-label="Colour to change"
-                      className="grid gap-1.5"
-                      style={{ gridTemplateColumns: `repeat(${anim.colorLabels.length}, minmax(0, 1fr))` }}
+                      className="flex flex-wrap gap-1.5"
                     >
                       {anim.colorLabels.map((label, i) => {
                         const on = i === openSlot;
@@ -909,24 +903,18 @@ export function AnimationStudio() {
                             onClick={() => setEditing(on ? null : { id: activeId, slot: i })}
                             aria-expanded={on}
                             aria-controls="colour-editor"
-                            title={`${on ? "Close" : "Change"} ${label} ${swatches[i]}`}
-                            className={`flex min-w-0 flex-col items-center gap-1.5 rounded-xl border px-0.5 pb-2 pt-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
+                            aria-label={`${on ? "Close" : "Change"} colour ${i + 1}, ${swatches[i]}`}
+                            title={swatches[i]}
+                            className={`flex items-center rounded-lg border p-1 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 active:scale-[0.97] sm:px-1.5 ${
                               on
                                 ? "border-white/25 bg-white/[0.08]"
                                 : "border-white/[0.06] bg-black/30 hover:border-white/15 hover:bg-white/[0.03]"
                             }`}
                           >
                             <span
-                              className="h-7 w-[calc(100%-4px)] rounded-lg ring-1 ring-inset ring-white/15 sm:w-full"
+                              className="h-6 w-10 rounded-md ring-1 ring-inset ring-white/15"
                               style={{ backgroundColor: swatches[i] }}
                             />
-                            <span
-                              className={`max-w-full truncate font-mono text-[9px] uppercase sm:text-[9.5px] sm:tracking-wide ${
-                                on ? "text-white" : "text-zinc-400"
-                              }`}
-                            >
-                              {label}
-                            </span>
                           </button>
                         );
                       })}
@@ -955,61 +943,7 @@ export function AnimationStudio() {
                     </AnimatePresence>
                   </section>
 
-                  {/* Presets and motion: side by side once there is room, stacked on phones */}
-                  <div className={`mt-4 grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:mt-5 lg:gap-5 ${BELOW_STAGE}`}>
-                    {/* Presets */}
-                    <section
-                      aria-label="Presets"
-                      data-edge="box"
-                      className={`relative rounded-[18px] border ${EDGE} ${SURFACE}`}
-                    >
-                      <div className="flex h-11 items-center gap-2 px-3.5 text-[12px] font-medium text-zinc-400">
-                        <SwatchBook className="h-3.5 w-3.5" />
-                        Presets
-                      </div>
-
-                      <div className="space-y-1 px-2 pb-2">
-                        {WAVE_THEMES.map((theme) => {
-                          const active = cfg.theme === theme.id;
-                          const rowColors = active ? cfg.colors : presetColors(anim, theme.id).colors;
-                          return (
-                            <button
-                              key={theme.id}
-                              type="button"
-                              onClick={() => applyTheme(theme.id)}
-                              aria-pressed={active}
-                              className={`relative flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors active:scale-[0.99] ${
-                                active ? "text-white" : "text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200"
-                              }`}
-                            >
-                              {active && (
-                                <motion.span
-                                  layoutId="animations-active-preset"
-                                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                                  className="absolute inset-0 rounded-xl border border-[#a78bfa]/[0.14] bg-white/[0.07]"
-                                />
-                              )}
-                              <span className="relative z-10 flex items-center gap-3">
-                                <span className="flex items-center -space-x-1">
-                                  {rowColors.map((hex, i) => (
-                                    <span
-                                      key={i}
-                                      className="h-3.5 w-3.5 rounded-full ring-1 ring-black/60"
-                                      style={{ backgroundColor: hex }}
-                                    />
-                                  ))}
-                                </span>
-                                <span className="text-[13px] font-medium">{theme.name}</span>
-                              </span>
-                              <span className="relative z-10 whitespace-nowrap font-mono text-[11px] text-zinc-500">
-                                {active && themeIsCustom ? "edited" : rowColors[1]}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </section>
-
+                  <div className={`mt-4 lg:mt-5 ${BELOW_STAGE}`}>
                     {/* Motion */}
                     <section
                       aria-label={`${anim.name} controls`}
