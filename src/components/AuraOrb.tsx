@@ -11,7 +11,7 @@ export function AuraOrb({ color, delay = 0, soft = false }: { color: string; del
   const timing = { animationDelay: `${delay}s` } as CSSProperties;
 
   return (
-    <span aria-hidden className="kx-drift pointer-events-none absolute inset-0 block aspect-square" style={timing}>
+    <span aria-hidden className="kx-float pointer-events-none absolute inset-0 block aspect-square" style={timing}>
       {/* The aura: wider than the bubble, so neighbours wash into each other. */}
       <span
         className="kx-breathe absolute -inset-[28%] rounded-full transition-opacity duration-500 group-hover:!opacity-100"

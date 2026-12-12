@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
@@ -21,7 +21,10 @@ export default function HomePage() {
   const scene = HOME_SCENES.find((s) => s.id === sceneId) ?? HOME_SCENES[0];
 
   return (
-    <div className="relative min-h-screen bg-[#120F16] text-zinc-100">
+    <div
+      className="kx-floor relative min-h-screen bg-[#120F16] text-zinc-100"
+      style={{ "--kx-floor": scene.floor } as CSSProperties}
+    >
       {/* Hero: Cherry Blossom fills the first screen, with the headline over it. */}
       <section className="relative h-[100svh] min-h-[560px] overflow-hidden">
         <KinetixShader frag={scene.frag} values={scene.values} className="absolute inset-0" />
@@ -40,7 +43,8 @@ export default function HomePage() {
           className="pointer-events-none absolute inset-0"
           style={{ background: "radial-gradient(ellipse 46% 34% at 50% 50%, rgba(10,4,8,0.5), transparent 70%)" }}
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-[#120F16]" />
+        {/* The scene fades into --kx-floor, the colour the sections under it start from, so there is no seam. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent to-[color:var(--kx-floor)]" />
 
         <div className="absolute inset-x-0 top-0 z-20 px-3 pt-3 sm:px-5 sm:pt-4">
           <SiteHeader current="home" accent={DEFAULT_HOME_ACCENT} glass />
