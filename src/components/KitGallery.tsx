@@ -4,7 +4,6 @@ import { useRef } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
-import { Rating } from "@/components/Rating";
 import { isPlainClick } from "@/components/studio/AnimationGallery";
 import { KIT_DEMOS, kitDemo, kitSectionOf } from "@/lib/kit";
 import type { KitLook } from "@/lib/kitColors";
@@ -37,8 +36,8 @@ export function KitGallery({ visible, looks, onOpen }: KitGalleryProps) {
 }
 
 /**
- * A live component in a card shaped like an animation card: the component on top, then its name with its score
- * opposite and its kind underneath. The name opens its page, where its colours and the copy buttons are.
+ * A live component in a card shaped like an animation card: the component on top, then its name and its kind
+ * underneath. The name opens its page, where its colours and the copy buttons are.
  */
 function KitCard({
   id,
@@ -95,7 +94,6 @@ function KitCard({
               <ChevronRight className="h-3.5 w-3.5" aria-hidden />
             </span>
           </h3>
-          <Rating id={demo.id} />
         </div>
         <p className="mt-1.5 text-[12px] font-medium uppercase tracking-[0.14em] text-zinc-400 transition-colors group-hover:text-zinc-300">
           {section.kind}

@@ -19,7 +19,6 @@ import {
   SwatchBook,
 } from "lucide-react";
 import { KIT_REGISTRY } from "@/components/kitRegistry";
-import { Rating } from "@/components/Rating";
 import { isPlainClick } from "@/components/studio/AnimationGallery";
 import { ColorPicker } from "@/components/studio/ColorPicker";
 import { kitPath } from "@/lib/animationRoutes";
@@ -237,7 +236,6 @@ export function KitEditor({
           </Link>
           <div className="mb-2 flex items-center gap-3">
             <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-zinc-500">{section.kind}</span>
-            <Rating id={id} />
           </div>
           <h1 className="flex items-center gap-3 text-[34px] font-semibold leading-[1.05] tracking-[-0.035em] text-white sm:text-[40px]">
             {demo.name}
