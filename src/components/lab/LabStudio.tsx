@@ -10,6 +10,7 @@ import {
   Download,
   Layers,
   LayoutTemplate,
+  Mountain,
   Pause,
   Play,
   Redo2,
@@ -20,7 +21,9 @@ import {
   Wand2,
 } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
+import { HologramBackdrop } from "@/components/lab/HologramBackdrop";
 import { LayerList, ShapeGrid, TemplateGrid } from "@/components/lab/LabLibrary";
+import { LabModeTabs } from "@/components/lab/LabModeTabs";
 import { Segmented, SMALL_BUTTON } from "@/components/lab/LabControls";
 import { LabStage } from "@/components/lab/LabStage";
 import { MixerPanel, type MixerState } from "@/components/lab/MixerPanel";
@@ -44,9 +47,10 @@ import { LAB_TEMPLATES, type LabTemplate } from "@/lib/lab/templates";
 
 const SAVE_KEY = "kinetixui:lab-scene";
 const PALETTE_KEY = "kinetixui:lab-palette";
+const HOLOGRAM_KEY = "kinetixui:lab-hologram";
 const FIRST_TEMPLATE = "sunset-orbs";
 
-const SURFACE = "bg-[#18141d]";
+const SURFACE = "bg-[#18141d]/85 backdrop-blur-xl";
 const EDGE = "border-[#a78bfa]/[0.1]";
 
 /** New shapes take these colours in turn, so a few in a row don't all look the same. */
@@ -109,6 +113,7 @@ export function LabStudio() {
   const [palette, setPaletteState] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [hologram, setHologram] = useState(true);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const added = useRef(0);
@@ -120,6 +125,7 @@ export function LabStudio() {
     setHist(startHistory(saved ?? first.build()));
     const pal = readJson(PALETTE_KEY);
     if (Array.isArray(pal)) setPaletteState(pal.filter((c): c is string => typeof c === "string"));
+    if (readJson(HOLOGRAM_KEY) === false) setHologram(false);
     return onHomeAccentChange(setAccent);
   }, []);
 
@@ -285,6 +291,7 @@ export function LabStudio() {
   return (
     <div className="relative min-h-screen bg-[#120F16] text-zinc-100">
       <style>{LAB_KEYFRAMES}</style>
+      {hologram && <HologramBackdrop />}
       <SiteHeader current="lab" accent={accent} wide />
 
       <main className="relative z-10 grid gap-4 px-4 pb-10 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-5 xl:grid-cols-[300px_minmax(0,1fr)_340px] xl:gap-0 xl:px-0 xl:pb-0">
@@ -327,6 +334,9 @@ export function LabStudio() {
 
         {/* Middle: the canvas */}
         <section aria-label="Canvas" className="order-1 min-w-0 xl:order-none xl:px-6 xl:py-5">
+          <div className="mb-4">
+            <LabModeTabs current="animation" />
+          </div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <div className="mr-auto min-w-0">
               <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-white">
@@ -339,6 +349,19 @@ export function LabStudio() {
               </p>
             </div>
             <div className="flex items-center gap-0.5 rounded-xl border border-white/[0.06] bg-[#18141d] p-0.5">
+              <button
+                type="button"
+                className={`${iconButton} ${hologram ? "text-white" : ""}`}
+                onClick={() => {
+                  setHologram(!hologram);
+                  writeJson(HOLOGRAM_KEY, !hologram);
+                }}
+                aria-pressed={hologram}
+                aria-label="Hologram mountains behind the Lab"
+                title={hologram ? "Hide the hologram mountains" : "Show the hologram mountains"}
+              >
+                <Mountain className="h-4 w-4" />
+              </button>
               <button type="button" className={iconButton} onClick={() => setPaused(!paused)} aria-label={paused ? "Play" : "Pause"} title={paused ? "Play" : "Pause"}>
                 {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </button>
