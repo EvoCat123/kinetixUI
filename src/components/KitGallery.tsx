@@ -20,18 +20,12 @@ interface KitGalleryProps {
 }
 
 /**
- * The interactive components in the Components gallery: one grid of cards, like the animations above it. Old links to
+ * The interactive components in the Components gallery: one grid of cards, carrying on from the animations above it. Old links to
  * a kind of component (/components/#scratch-card, which the copied files carry) land on that kind's first card.
  */
 export function KitGallery({ visible, looks, onOpen }: KitGalleryProps) {
   return (
-    <section aria-labelledby="interactive-title" className={visible.size > 0 ? "" : "hidden"}>
-      <h2 id="interactive-title" className="text-[24px] font-semibold tracking-[-0.025em] text-white sm:text-[28px]">
-        Interactive
-      </h2>
-      <p className="mb-5 mt-1.5 max-w-xl text-[14px] leading-relaxed text-zinc-400">
-        Live components. Try one right here, or open it to change its colours and copy it.
-      </p>
+    <section aria-label="Interactive components" className={visible.size > 0 ? "" : "hidden"}>
       {/* The same grid as the animations: one, two, then three across. */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
         {KIT_DEMOS.map((d) => (
